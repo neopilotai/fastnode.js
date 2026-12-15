@@ -3,7 +3,7 @@ import { formatCompatibilityDate } from "compatx";
 import { normalize } from "pathe";
 import { withTrailingSlash } from "ufo";
 import { debounce } from "perfect-debounce";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { createWatcher } from "../../utils/watch.ts";
 import { prepareUnbundledApp } from "./entry.ts";
 import { unbundledPlugins } from "./plugins.ts";

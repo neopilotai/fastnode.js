@@ -5,7 +5,7 @@ import type { NitroConfig, NitroOptions } from "./config.ts";
 import type { NitroEventHandler } from "./handler.ts";
 import type { NitroHooks } from "./hooks.ts";
 import type { PrerenderRoute } from "./prerender.ts";
-import type { Router } from "../routing.ts";
+import type { Router } from "../routing/router.ts";
 import type { NormalizedRouteRules } from "./route-rules.ts";
 import type { WorkerAddress } from "./runner.ts";
 

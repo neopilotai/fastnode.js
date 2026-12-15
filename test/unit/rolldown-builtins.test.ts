@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { rolldown } from "rolldown";
-import { createNitro } from "../../src/nitro.ts";
+import { createNitro } from "../../src/core/nitro.ts";
 import { getRolldownConfig } from "../../src/build/rolldown/config.ts";
 import { builtinExternals } from "../../src/build/plugins/builtins.ts";
 

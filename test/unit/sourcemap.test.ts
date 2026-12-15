@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { describe, expect, it } from "vitest";
 import type { NitroConfig } from "nitro/types";
-import { createNitro } from "../../src/nitro.ts";
+import { createNitro } from "../../src/core/nitro.ts";
 import { sourcemap } from "../../src/build/plugins/sourcemap.ts";
 import { getRolldownConfig } from "../../src/build/rolldown/config.ts";
 import { getBundlerConfig } from "../../src/build/vite/bundler.ts";

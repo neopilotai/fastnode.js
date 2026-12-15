@@ -12,7 +12,7 @@ import type {
   MemoryStorageOptions as OCacheMemoryStorageOptions,
 } from "ocache";
 import type { PresetName, PresetNameInput, PresetOptions } from "../presets/index.ts";
-import type { DeployOptions } from "../deploy.ts";
+import type { DeployOptions } from "../core/deploy.ts";
 import type { TSConfig } from "pkg-types";
 import type { BuiltinDriverName, BuiltinDriverOptions } from "unstorage";
 import type { ExternalsTraceOptions } from "nf3";

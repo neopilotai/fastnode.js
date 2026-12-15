@@ -1,6 +1,6 @@
 import type { Plugin as VitePlugin } from "vite";
 import type { NitroPluginContext } from "./types.ts";
-import { startPreview } from "../../preview.ts";
+import { startPreview } from "../../preview/preview.ts";
 
 export function nitroPreviewPlugin(ctx: NitroPluginContext): VitePlugin {
   return {

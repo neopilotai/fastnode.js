@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadOptions } from "../../src/config/loader.ts";
-import { createNitro } from "../../src/nitro.ts";
+import { createNitro } from "../../src/core/nitro.ts";
 
 const tempDirs: string[] = [];
 

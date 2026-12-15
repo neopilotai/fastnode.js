@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scanModules, scanPlugins } from "../../src/scan.ts";
+import { scanModules } from "../../src/scanner/modules.ts";
+import { scanPlugins } from "../../src/scanner/plugins.ts";
 import type { Nitro } from "nitro/types";
 
 let dir: string;

@@ -1,6 +1,6 @@
 # Nitro Architecture Deep Dive
 
-## Core Instance (`src/nitro.ts`)
+## Core Instance (`src/core/nitro.ts`)
 
 `createNitro(config, opts)` creates the main context with:
 - `options: NitroOptions` — Resolved configuration
@@ -108,7 +108,7 @@ All prefixed `#nitro/virtual/<name>`:
 - `prerender/prerender.ts` — Main flow: parse routes → build prerenderer (preset: `nitro-prerender`) → execute in parallel → link crawling → write to disk → compress
 - `prerender/utils.ts` — `extractLinks()`, `matchesIgnorePattern()`, `formatPrerenderRoute()`
 
-## Routing & Scanning (`src/routing.ts`, `src/scan.ts`)
+## Routing & Scanning (`src/routing/`, `src/scanner/`)
 
 **Scanning**: Discovers routes, middleware, plugins, tasks, modules from filesystem.
 

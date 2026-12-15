@@ -1,7 +1,7 @@
 import type { Nitro } from "nitro/types";
 
 import { EnvServer } from "env-runner";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { prepareUnbundledApp } from "./entry.ts";
 import { unbundledPlugins } from "./plugins.ts";
 

@@ -3,7 +3,7 @@ import type { RollupOptions, RollupWatcher } from "rollup";
 import { defu } from "defu";
 import { basename, join, resolve } from "pathe";
 import { debounce } from "perfect-debounce";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { createWatcher } from "../../utils/watch.ts";
 import { formatRollupError } from "./error.ts";
 import { formatCompatibilityDate } from "compatx";

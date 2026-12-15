@@ -36,9 +36,13 @@ Project source is centralized under `src/`:
 - `src/build` — Build logic (Vite | Rolldown | Rollup config, virtual templates in `src/build/virtual/`, plugins in `src/build/plugins/`).
 - `src/cli` — `nitro` CLI subcommands (each file in `src/cli/commands` is a command).
 - `src/config/` — Config defaults (`src/config/defaults.ts`) and resolvers/normalizers (`src/config/resolvers`).
+- `src/core` — Nitro instance orchestration (`createNitro`, modules, globals, tasks, deploy).
 - `src/dev` — Development server logic (`app.ts`, `server.ts`, `vfs.ts`).
 - `src/prerender` — Prerender logic.
 - `src/presets` — Deployment presets and runtime entry.
+- `src/preview` — Preview server.
+- `src/routing` — Route matching (`router.ts`) and Nitro route-table sync (`nitro.ts`).
+- `src/scanner` — Filesystem scanning for handlers, middleware, plugins, tasks and modules.
 - `src/types` — Shared types.
 - `src/utils` — Internal utilities.
 - `src/runtime` — Runtime code that goes into the bundle (runtime and platform agnostic).

@@ -3,7 +3,7 @@ import type { Configuration, Stats } from "@rspack/core";
 import { formatCompatibilityDate } from "compatx";
 
 import { relative } from "pathe";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { generateFSTree } from "../../utils/fs-tree.ts";
 import { writeBuildInfo } from "../info.ts";
 import { compressPublicAssets } from "../../utils/compress.ts";

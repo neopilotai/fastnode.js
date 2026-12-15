@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Nitro, NitroEventHandler } from "nitro/types";
 
-import { initNitroRouting, Router } from "../../src/routing.ts";
+import { initNitroRouting } from "../../src/routing/nitro.ts";
+import { Router } from "../../src/routing/router.ts";
 
 type Match = { data: unknown; params?: Record<string, string> } | undefined;
 

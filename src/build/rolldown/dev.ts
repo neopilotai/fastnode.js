@@ -2,7 +2,7 @@ import type { Nitro } from "nitro/types";
 import type { RolldownWatcher, RolldownOptions } from "rolldown";
 import { basename, join, resolve } from "pathe";
 import { debounce } from "perfect-debounce";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { createWatcher } from "../../utils/watch.ts";
 import { formatCompatibilityDate } from "compatx";
 

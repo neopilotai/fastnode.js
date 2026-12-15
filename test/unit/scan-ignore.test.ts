@@ -3,7 +3,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scanPlugins } from "../../src/scan.ts";
+import { scanPlugins } from "../../src/scanner/plugins.ts";
 import type { Nitro } from "nitro/types";
 
 let root: string;

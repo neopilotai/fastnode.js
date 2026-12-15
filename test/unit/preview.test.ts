@@ -7,7 +7,7 @@ import { join } from "pathe";
 import * as srvx from "srvx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import previewCommand from "../../src/cli/commands/preview.ts";
-import { startPreview } from "../../src/preview.ts";
+import { startPreview } from "../../src/preview/preview.ts";
 
 vi.mock("srvx", () => ({ serve: vi.fn() }));
 

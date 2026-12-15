@@ -1,5 +1,5 @@
 // Core
-export { createNitro } from "./nitro.ts";
+export { createNitro } from "./core/nitro.ts";
 
 // Config loader
 export { loadOptions } from "./config/loader.ts";
@@ -17,15 +17,15 @@ export { createDevServer } from "./dev/server.ts";
 export type { NitroDevServer } from "./dev/server.ts";
 
 // Preview
-export { startPreview } from "./preview.ts";
-export type { PreviewInstance, PreviewOptions } from "./preview.ts";
+export { startPreview } from "./preview/preview.ts";
+export type { PreviewInstance, PreviewOptions } from "./preview/preview.ts";
 
 // Deploy
-export { deploy } from "./deploy.ts";
-export type { DeployOptions } from "./deploy.ts";
+export { deploy } from "./core/deploy.ts";
+export type { DeployOptions } from "./core/deploy.ts";
 
 // Prerender
 export { prerender } from "./prerender/prerender.ts";
 
 // Tasks API
-export { runTask, listTasks } from "./task.ts";
+export { runTask, listTasks } from "./core/task.ts";

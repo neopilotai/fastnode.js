@@ -4,7 +4,7 @@ import { join } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Nitro, NitroConfig } from "nitro/types";
 import { addClientAssetsDir } from "../../src/build/assets.ts";
-import { createNitro } from "../../src/nitro.ts";
+import { createNitro } from "../../src/core/nitro.ts";
 
 const instances: { nitro: Nitro; rootDir: string }[] = [];
 

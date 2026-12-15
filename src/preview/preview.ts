@@ -6,8 +6,8 @@ import consola from "consola";
 import { resolveModulePath } from "exsolve";
 import { basename, dirname, join, resolve } from "pathe";
 import { proxyFetch, proxyUpgrade, type ProxyUpgradeOptions } from "httpxy";
-import { prettyPath } from "./utils/fs.ts";
-import { getBuildInfo } from "./build/info.ts";
+import { prettyPath } from "../utils/fs.ts";
+import { getBuildInfo } from "../build/info.ts";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 

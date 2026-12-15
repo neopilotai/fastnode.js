@@ -13,7 +13,7 @@ import type { NitroPluginConfig, NitroPluginContext } from "./types.ts";
 import { resolve } from "pathe";
 import { normalizeAliases, resolveAlias } from "pathe/utils";
 import { createNitro, prepare } from "../../builder.ts";
-import { installModules } from "../../module.ts";
+import { installModules } from "../../core/module.ts";
 import { getBundlerConfig } from "./bundler.ts";
 import { buildEnvironments } from "./prod.ts";
 import {

@@ -2,7 +2,7 @@ import type { BunConfig, Nitro } from "nitro/types";
 import { basename, join, resolve } from "pathe";
 import { debounce } from "perfect-debounce";
 import { formatCompatibilityDate } from "compatx";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { createWatcher } from "../../utils/watch.ts";
 import type { PluginContainer } from "./_plugins.ts";
 import { bundle } from "./_bundle.ts";

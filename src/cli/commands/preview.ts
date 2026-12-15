@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { resolve } from "pathe";
 import { commonArgs } from "../common.ts";
-import { applyPreviewDotEnv, startPreview } from "../../preview.ts";
+import { applyPreviewDotEnv, startPreview } from "../../preview/preview.ts";
 import { serve } from "srvx";
 import { loggerMiddleware } from "srvx/log";
 

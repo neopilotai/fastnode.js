@@ -3,8 +3,8 @@ import type { Nitro } from "nitro/types";
 
 import { loadRunner } from "env-runner";
 import { joinURL, withTrailingSlash } from "ufo";
-import { createNitro } from "../../nitro.ts";
-import { scanHandlers } from "../../scan.ts";
+import { createNitro } from "../../core/nitro.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { globPublicAssets } from "../assets.ts";
 import { resolveBuildPlugins } from "../plugins.ts";
 import { prepareUnbundledApp } from "./entry.ts";

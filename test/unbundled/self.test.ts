@@ -5,8 +5,8 @@ import { pkgDir } from "#nitro/meta";
 import { fileURLToPath } from "node:url";
 import { join } from "pathe";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createNitro } from "../../src/nitro.ts";
-import { scanHandlers } from "../../src/scan.ts";
+import { createNitro } from "../../src/core/nitro.ts";
+import { scanHandlers } from "../../src/scanner/handlers.ts";
 import { prepareUnbundledApp } from "../../src/build/unbundled/entry.ts";
 import { unbundledPlugins } from "../../src/build/unbundled/plugins.ts";
 

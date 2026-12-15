@@ -1,7 +1,7 @@
 import type { Nitro } from "nitro/types";
 import type { DevEnvironment, ViteDevServer } from "vite";
 import { basename, dirname, join, normalize } from "pathe";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { onWatchError } from "../../utils/watch.ts";
 
 const serverEntryRe = /^server\.[mc]?[jt]sx?$/;

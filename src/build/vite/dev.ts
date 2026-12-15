@@ -21,7 +21,7 @@ import { _isWorkerdRunner } from "./env.ts";
 import { setupDevPageTemplate } from "./_page-template-dev.ts";
 import { ASSET_EXT_RE } from "../../utils/regex.ts";
 import { isViteRoute } from "./_middleware-route.ts";
-import { matchNitroRoute } from "../../routing.ts";
+import { matchNitroRoute } from "../../routing/nitro.ts";
 
 // https://vite.dev/guide/api-environment-runtimes.html#modulerunner
 

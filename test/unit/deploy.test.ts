@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { runCommand } from "citty";
 import { join } from "pathe";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { deploy } from "../../src/deploy.ts";
+import { deploy } from "../../src/core/deploy.ts";
 import { getBuildInfo } from "../../src/build/info.ts";
 import deployCommand from "../../src/cli/commands/deploy.ts";
 

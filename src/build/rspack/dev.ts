@@ -3,7 +3,7 @@ import type { Compiler, Configuration, Stats, Watching } from "@rspack/core";
 import { existsSync } from "node:fs";
 import { basename, join, normalize, resolve } from "pathe";
 import { debounce } from "perfect-debounce";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { createWatcher } from "../../utils/watch.ts";
 import { formatCompatibilityDate } from "compatx";
 import { isWindows } from "std-env";

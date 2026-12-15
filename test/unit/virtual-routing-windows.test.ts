@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Nitro } from "nitro/types";
 
-import { initNitroRouting } from "../../src/routing.ts";
+import { initNitroRouting } from "../../src/routing/nitro.ts";
 import routing from "../../src/build/virtual/routing.ts";
 import routingMeta from "../../src/build/virtual/routing-meta.ts";
 

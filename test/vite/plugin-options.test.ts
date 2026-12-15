@@ -5,7 +5,7 @@ import type { Nitro } from "nitro/types";
 import { afterEach, describe, expect, test } from "vitest";
 import { nitro } from "../../src/vite.ts";
 import type { NitroPluginConfig } from "../../src/vite.ts";
-import { createNitro } from "../../src/nitro.ts";
+import { createNitro } from "../../src/core/nitro.ts";
 
 const { resolveConfig } = (await import(
   process.env.NITRO_VITE_PKG || "vite"

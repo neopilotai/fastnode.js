@@ -2,7 +2,7 @@ import type { BunConfig, Nitro } from "nitro/types";
 import type { RollupOutput } from "rollup";
 import { formatCompatibilityDate } from "compatx";
 import { relative } from "pathe";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { generateFSTree } from "../../utils/fs-tree.ts";
 import { compressPublicAssets } from "../../utils/compress.ts";
 import { writeBuildInfo } from "../info.ts";

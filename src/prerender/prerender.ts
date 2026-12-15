@@ -10,7 +10,7 @@ import { decodePath, joinURL, withBase, withoutBase, withTrailingSlash } from "u
 import { build } from "../build/build.ts";
 import { resolveRolldown } from "../build/rolldown/_import.ts";
 import { viteDepPaths } from "../build/vite/_import.ts";
-import { createNitro } from "../nitro.ts";
+import { createNitro } from "../core/nitro.ts";
 import { compressPublicAssets } from "../utils/compress.ts";
 import { runParallel } from "../utils/parallel.ts";
 import {

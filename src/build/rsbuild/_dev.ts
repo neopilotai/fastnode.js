@@ -8,7 +8,7 @@ import { createDevServer, type NitroDevServer } from "../../dev/server.ts";
 import { hasEmittedAssets } from "../rspack/dev.ts";
 import { useNitro } from "./_context.ts";
 import type { NitroDevApp } from "../../dev/app.ts";
-import { matchNitroRoute } from "../../routing.ts";
+import { matchNitroRoute } from "../../routing/nitro.ts";
 import { isAssetRequest, isPageRequest } from "./_dev-routing.ts";
 
 type Next = (error?: unknown) => void;

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { listTasks, runTask } from "../../src/task.ts";
+import { listTasks, runTask } from "../../src/core/task.ts";
 
 describe("task runner devFetch", () => {
   const migrateEvent = { name: "db:migrate", payload: {}, context: {} };

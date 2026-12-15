@@ -2,7 +2,7 @@ import type { RsbuildPluginAPI } from "@rsbuild/core";
 import type { IncomingMessage } from "node:http";
 import { NodeRequest, sendNodeResponse } from "srvx/node";
 import { getBuildInfo } from "../info.ts";
-import { startPreview } from "../../preview.ts";
+import { startPreview } from "../../preview/preview.ts";
 
 /** `rsbuild preview` serves the Nitro build output (server and public assets). */
 export function setupPreview(api: RsbuildPluginAPI) {

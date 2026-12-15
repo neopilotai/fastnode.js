@@ -10,11 +10,12 @@ import type {
   RollupConfig,
 } from "nitro/types";
 import { version as nitroVersion } from "#nitro/meta";
-import { loadOptions } from "./config/loader.ts";
-import { updateNitroConfig } from "./config/update.ts";
+import { loadOptions } from "../config/loader.ts";
+import { updateNitroConfig } from "../config/update.ts";
 import { installModules } from "./module.ts";
-import { scanAndSyncOptions, scanHandlers } from "./scan.ts";
-import { initNitroRouting } from "./routing.ts";
+import { scanHandlers } from "../scanner/handlers.ts";
+import { scanAndSyncOptions } from "../scanner/sync.ts";
+import { initNitroRouting } from "../routing/nitro.ts";
 import { registerNitroInstance } from "./global.ts";
 
 export async function createNitro(

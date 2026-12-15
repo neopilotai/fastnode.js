@@ -2,7 +2,7 @@ import type { ModifyRsbuildConfigUtils, RsbuildConfig, Rspack } from "@rsbuild/c
 import type { Nitro } from "nitro/types";
 import type { NitroRsbuildContext } from "./_context.ts";
 import { prepare } from "../../builder.ts";
-import { scanHandlers } from "../../scan.ts";
+import { scanHandlers } from "../../scanner/handlers.ts";
 import { getRspackConfig } from "../rspack/config.ts";
 import { createDevWatch, hasEmittedAssets, watchIgnored } from "../rspack/dev.ts";
 import { RollupPluginsHost } from "../rspack/_plugin.ts";

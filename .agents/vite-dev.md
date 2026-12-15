@@ -178,7 +178,7 @@ The catch-all `nitroDevMiddleware` dispatches in two stages:
 2. **`nitroEnv.dispatchFetch(req)`** → env-runner → worker → `nitroApp.fetch` →
    full route table, middleware, catch-alls.
 
-Catch-all registration (`src/routing.ts`): a custom `serverEntry` is pushed as
+Catch-all registration (`src/routing/nitro.ts`): a custom `serverEntry` is pushed as
 `/**` with `handler = nitro.options.serverEntry.handler`; the SSR renderer as
 `/**` with `handler = nitro.options.renderer.handler` (set by `plugin.ts`
 `configResolved` to `internal/routes/ssr-renderer` by `useSSRServiceRenderer()` when an `ssr` service exists).

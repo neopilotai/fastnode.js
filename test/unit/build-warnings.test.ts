@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createNitro } from "../../src/nitro.ts";
+import { createNitro } from "../../src/core/nitro.ts";
 import { getRolldownConfig } from "../../src/build/rolldown/config.ts";
 import { getRollupConfig } from "../../src/build/rollup/config.ts";
 import { getBundlerConfig } from "../../src/build/vite/bundler.ts";
