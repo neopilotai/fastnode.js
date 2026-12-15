@@ -50,6 +50,15 @@ pnpm vitest run test/unit/
 pnpm vitest run test/minimal/
 ```
 
+**Do not run `pnpm test:rollup`, `pnpm test:rolldown`, `pnpm test:rspack` or
+`pnpm test:vite` in parallel.** The suites share mutable state — `test/.tmp`,
+fixture files that tests edit and restore (e.g. `test/fixture/cloudflare-dev/`),
+and workerd/miniflare storage — so concurrent runs pollute each other and
+produce spurious failures (stale "edited" fixture content, `SQLITE_BUSY`,
+`ERR_DISPOSED`, watch-test timeouts). If a suite is interrupted mid-run,
+check `git status` for leftover fixture edits and `git checkout` them before
+re-running.
+
 ## Bug Fix Workflow
 
 1. Write regression test in `test/fixture/` + `test/tests.ts`
