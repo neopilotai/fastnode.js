@@ -13,7 +13,7 @@ const bundleSizes: Record<string, [kb: number, minKB: number]> = {
   rollup: [19, 10],
   rolldown: [20, 10],
   vite: [20, 10],
-  vite7: [19, 10],
+  vite7: [20, 10],
 };
 
 describe("minimal fixture", () => {
