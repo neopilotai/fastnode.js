@@ -4,13 +4,13 @@ import { defu } from "defu";
 import mime from "mime";
 import { writeFile } from "../_utils/fs.ts";
 import type {
-  Fastnode,
+  Nitro,
   NormalizedRouteRules,
   PrerenderRoute,
   ProxyRuleOptions,
   PublicAssetDir,
   RedirectRuleOptions,
-} from "fastnode/types";
+} from "nitro/types";
 import { basename, dirname, relative, resolve } from "pathe";
 import { readPackageJSON } from "pkg-types";
 import {
@@ -31,6 +31,7 @@ import type {
   VercelServerlessFunctionConfig,
 } from "./types.ts";
 import { ISR_URL_PARAM } from "./runtime/isr.ts";
+import { createFileExcluder, type FileExcluder } from "./exclude-files.ts";
 import {
   SCHEDULE_HANDLER_ROUTE,
   getVercelBuildOutputSchedules,
@@ -62,6 +63,10 @@ const ISR_SUFFIX = "-isr"; // Avoid using . as it can conflict with routing
 
 const SAFE_FS_CHAR_RE = /[^a-zA-Z0-9_.[\]/]/g;
 
+const TRAILING_CATCH_ALL_RE = /\/\*\*(?::[^/]+)?$/;
+
+const ROUTE_SPECIAL_CHARS_RE = /[*:?+(){}]/;
+
 // Vercel serves `<dir>/index.html` (and extensionless `<dir>/index`) at `<dir>`
 // using built-in directory indexes.
 const INDEX_FILE_RE = /(^|\/)index(\.html)?$/;
@@ -75,16 +80,16 @@ const SURROUNDING_SLASH_RE = /^\/+|\/+$/g;
 const DEFAULT_PUBLIC_ASSET_MAX_AGE = 31_536_000; // 1 year
 
 function getSystemNodeVersion() {
-  const systemNodeVersion = Number.parseInt(process.versions.node.split(".")[0]!);
+  const systemNodeVersion = Number.parseInt(process.versions.node.split(".")[0]);
 
   return Number.isNaN(systemNodeVersion) ? 22 : systemNodeVersion;
 }
 
-export async function generateFunctionFiles(fastnode: Fastnode) {
-  const o11Routes = getObservabilityRoutes(fastnode);
+export async function generateFunctionFiles(nitro: Nitro) {
+  const o11Routes = getObservabilityRoutes(nitro);
 
-  const buildConfigPath = resolve(fastnode.options.output.dir, "config.json");
-  const buildConfig = generateBuildConfig(fastnode, o11Routes);
+  const buildConfigPath = resolve(nitro.options.output.dir, "config.json");
+  const buildConfig = generateBuildConfig(nitro, o11Routes);
   await writeFile(buildConfigPath, JSON.stringify(buildConfig, null, 2));
 
   const baseFunctionConfig: VercelServerlessFunctionConfig = {
@@ -92,38 +97,41 @@ export async function generateFunctionFiles(fastnode: Fastnode) {
     launcherType: "Nodejs",
     shouldAddHelpers: false,
     supportsResponseStreaming: true,
-    ...(fastnode.options.sourcemap ? { shouldAddSourcemapSupport: true } : {}),
-    ...fastnode.options.vercel?.functions,
+    ...(nitro.options.sourcemap ? { shouldAddSourcemapSupport: true } : {}),
+    ...nitro.options.vercel?.functions,
   };
 
   if (
     Array.isArray(baseFunctionConfig.experimentalTriggers) &&
     baseFunctionConfig.experimentalTriggers.length > 0
   ) {
-    fastnode.logger.warn(
+    nitro.logger.warn(
       "`experimentalTriggers` on the base `vercel.functions` config applies to the catch-all function and is likely not what you want. " +
         "Routes with queue triggers are not accessible on the web. " +
         "Use `vercel.functionRules` to attach triggers to specific routes instead."
     );
   }
 
-  const functionConfigPath = resolve(fastnode.options.output.serverDir, ".vc-config.json");
-  await writeFile(functionConfigPath, JSON.stringify(baseFunctionConfig, null, 2));
+  const { excludeFiles: baseExcludeFiles, ...baseVcConfig } = baseFunctionConfig;
+  const functionConfigPath = resolve(nitro.options.output.serverDir, ".vc-config.json");
+  await writeFile(functionConfigPath, JSON.stringify(baseVcConfig, null, 2));
 
-  const scheduleFunction = getVercelScheduleFunction(fastnode);
-  const functionRules = getFunctionRules(fastnode);
+  const excluder = createFileExcluder();
+
+  const scheduleFunction = getVercelScheduleFunction(nitro);
+  const functionRules = getFunctionRules(nitro);
   const hasRouteFunctionConfig = functionRules && Object.keys(functionRules).length > 0;
   const routeFuncRouter = hasRouteFunctionConfig ? createPatternRouter(functionRules) : undefined;
 
   // Write ISR functions
   const isrFuncDirs = new Set<string>();
-  for (const [key, value] of Object.entries(fastnode.options.routeRules)) {
+  for (const [key, value] of Object.entries(nitro.options.routeRules)) {
     if (!value.isr) {
       continue;
     }
 
     const funcPrefix = resolve(
-      fastnode.options.output.serverDir,
+      nitro.options.output.serverDir,
       "..",
       normalizeRouteDest(key) + ISR_SUFFIX
     );
@@ -132,18 +140,19 @@ export async function generateFunctionFiles(fastnode: Fastnode) {
     const matchData = routeFuncRouter && matchPattern(routeFuncRouter, key).at(-1);
     if (matchData) {
       isrFuncDirs.add(
-        resolve(fastnode.options.output.serverDir, "..", normalizeRouteDest(key) + ".func")
+        resolve(nitro.options.output.serverDir, "..", normalizeRouteDest(key) + ".func")
       );
       await createFunctionDirWithCustomConfig(
         funcPrefix + ".func",
-        fastnode.options.output.serverDir,
+        nitro.options.output.serverDir,
         baseFunctionConfig,
         matchData,
-        normalizeRouteDest(key) + ISR_SUFFIX
+        normalizeRouteDest(key) + ISR_SUFFIX,
+        excluder
       );
     } else {
       await fsp.symlink(
-        "./" + relative(dirname(funcPrefix), fastnode.options.output.serverDir),
+        "./" + relative(dirname(funcPrefix), nitro.options.output.serverDir),
         funcPrefix + ".func",
         "junction"
       );
@@ -152,7 +161,7 @@ export async function generateFunctionFiles(fastnode: Fastnode) {
     await writePrerenderConfig(
       funcPrefix + ".prerender-config.json",
       value.isr,
-      fastnode.options.vercel?.config?.bypassToken
+      nitro.options.vercel?.config?.bypassToken
     );
   }
 
@@ -161,7 +170,7 @@ export async function generateFunctionFiles(fastnode: Fastnode) {
   if (hasRouteFunctionConfig) {
     for (const [pattern, overrides] of Object.entries(functionRules!)) {
       const funcDir = resolve(
-        fastnode.options.output.serverDir,
+        nitro.options.output.serverDir,
         "..",
         normalizeRouteDest(pattern) + ".func"
       );
@@ -171,10 +180,11 @@ export async function generateFunctionFiles(fastnode: Fastnode) {
       }
       await createFunctionDirWithCustomConfig(
         funcDir,
-        fastnode.options.output.serverDir,
+        nitro.options.output.serverDir,
         baseFunctionConfig,
         overrides,
-        normalizeRouteDest(pattern)
+        normalizeRouteDest(pattern),
+        excluder
       );
       createdFuncDirs.add(funcDir);
     }
@@ -183,26 +193,24 @@ export async function generateFunctionFiles(fastnode: Fastnode) {
   // Write the private scheduled tasks function, without a route
   if (scheduleFunction) {
     const funcDir = resolve(
-      fastnode.options.output.serverDir,
+      nitro.options.output.serverDir,
       "..",
       scheduleFunction.functionPath + ".func"
     );
     await fsp.mkdir(dirname(funcDir), { recursive: true });
     await createFunctionDirWithCustomConfig(
       funcDir,
-      fastnode.options.output.serverDir,
+      nitro.options.output.serverDir,
       baseFunctionConfig,
       scheduleFunction.overrides,
-      scheduleFunction.functionPath
+      scheduleFunction.functionPath,
+      excluder
     );
   }
 
   // Write observability routes
-  if (o11Routes.length === 0) {
-    return;
-  }
   for (const route of o11Routes) {
-    const funcPrefix = resolve(fastnode.options.output.serverDir, "..", route.dest);
+    const funcPrefix = resolve(nitro.options.output.serverDir, "..", route.dest);
     const funcDir = funcPrefix + ".func";
 
     // Skip if already created by functionRules
@@ -214,35 +222,46 @@ export async function generateFunctionFiles(fastnode: Fastnode) {
     if (matchData) {
       await createFunctionDirWithCustomConfig(
         funcDir,
-        fastnode.options.output.serverDir,
+        nitro.options.output.serverDir,
         baseFunctionConfig,
         matchData,
-        route.dest
+        route.dest,
+        excluder
       );
     } else {
       await fsp.mkdir(dirname(funcPrefix), { recursive: true });
       await fsp.symlink(
-        "./" + relative(dirname(funcPrefix), fastnode.options.output.serverDir),
+        "./" + relative(dirname(funcPrefix), nitro.options.output.serverDir),
         funcDir,
         "junction"
       );
     }
   }
+
+  // Exclude files from the base function last, once every custom function is copied from it
+  await excluder.exclude(nitro.options.output.serverDir, baseExcludeFiles, {
+    handler: baseVcConfig.handler as string | undefined,
+  });
+  for (const pattern of excluder.unmatchedPatterns()) {
+    nitro.logger.warn(
+      `[vercel] \`excludeFiles\` pattern \`${pattern}\` did not match any file in the function output.`
+    );
+  }
 }
 
-export async function generateStaticFiles(fastnode: Fastnode) {
-  const buildConfigPath = resolve(fastnode.options.output.dir, "config.json");
-  const buildConfig = generateBuildConfig(fastnode);
+export async function generateStaticFiles(nitro: Nitro) {
+  const buildConfigPath = resolve(nitro.options.output.dir, "config.json");
+  const buildConfig = generateBuildConfig(nitro);
   await writeFile(buildConfigPath, JSON.stringify(buildConfig, null, 2));
 }
 
-function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[]) {
-  const rules = sortRoutes(Object.keys(fastnode.options.routeRules)).map(
-    (path) => [path, fastnode.options.routeRules[path]] as [string, NormalizedRouteRules]
+function generateBuildConfig(nitro: Nitro, o11Routes?: ObservabilityRoute[]) {
+  const rules = sortRoutes(Object.keys(nitro.options.routeRules)).map(
+    (path) => [path, nitro.options.routeRules[path]] as [string, NormalizedRouteRules]
   );
 
   // Route rule keys and handler routes are relative to the baseURL, as at runtime
-  const routeSrc = (route: string) => routeToRegExp(joinURL(fastnode.options.baseURL, route));
+  const routeSrc = (route: string) => routeToRegExp(joinURL(nitro.options.baseURL, route));
 
   // Determine which proxy rules can be offloaded to Vercel CDN rewrites
   const cdnProxyPaths = new Set(
@@ -252,13 +271,28 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
   );
 
   // `redirect: false` paths opt out of broader CDN redirects
-  const optOuts = rules
+  const optOuts: OptOut[] = rules
     .filter(([_, routeRules]) => routeRules.redirect === false)
-    .map(([path]) => parseRouteKey(path));
+    .map(([path]) => {
+      const key = parseRouteKey(path);
+      return { ...key, key: path, src: routeSrc(key.path) };
+    });
+  // So do the paths that a redirect matches at its own target, which the runtime
+  // does not redirect
+  for (const [path, routeRules] of rules) {
+    const key = parseRouteKey(path);
+    const target =
+      routeRules.redirect &&
+      atTargetSrc(routeRules.redirect.to, joinURL(nitro.options.baseURL, key.path));
+    if (target) {
+      const src = new RegExp(`^(?=${routeSrc(key.path).source.slice(1, -1)}$)${target}$`);
+      optOuts.push({ ...key, key: path, src, atTarget: true });
+    }
+  }
 
   // Determine which redirect rules can be offloaded to Vercel CDN redirects,
   // and the opted out paths to keep out of each
-  const cdnRedirectPaths = new Map<string, string[]>();
+  const cdnRedirectPaths = new Map<string, OptOut[]>();
   for (const [path, routeRules] of rules) {
     if (
       !routeRules.redirect ||
@@ -267,30 +301,33 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
     ) {
       continue;
     }
-    const optOutPaths = getOptOutPaths(parseRouteKey(path), optOuts);
+    const optOutPaths = getOptOutPaths(path, optOuts);
     if (optOutPaths) {
       cdnRedirectPaths.set(path, optOutPaths);
     }
   }
 
-  const publicAssetRoutes = getPublicAssetRoutes(fastnode.options.publicAssets, {
-    baseURL: fastnode.options.baseURL,
-    routeRules: fastnode.options.routeRules,
+  const publicAssetRoutes = getPublicAssetRoutes(nitro.options.publicAssets, {
+    baseURL: nitro.options.baseURL,
+    routeRules: nitro.options.routeRules,
   });
 
-  const config = defu(fastnode.options.vercel?.config, {
+  const config = defu(nitro.options.vercel?.config, {
     version: 3,
     framework: {
-      name: fastnode.options.framework.name,
-      version: fastnode.options.framework.version,
+      name: nitro.options.framework.name,
+      version: nitro.options.framework.version,
     },
-    overrides: getPrerenderOverrides(fastnode._prerenderedRoutes),
+    overrides: getPrerenderOverrides(nitro._prerenderedRoutes),
     routes: [
-      // Header-only rules (least specific first, so more specific headers override on `continue`)
+      // Header-only rules, and the headers of CDN redirects for the paths they skip
+      // (least specific first, so more specific headers override on `continue`)
       ...rules
         .filter(
           ([path, routeRules]) =>
-            hasHeaders(routeRules) && !cdnRedirectPaths.has(path) && !cdnProxyPaths.has(path)
+            hasHeaders(routeRules) &&
+            !cdnProxyPaths.has(path) &&
+            (cdnRedirectPaths.get(path)?.some((optOut) => optOut.atTarget) ?? true)
         )
         .reverse()
         .map(([path, routeRules]) => {
@@ -303,8 +340,8 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
           };
         }),
       // CORS headers of public asset dirs, which the server function does not serve
-      ...getPublicAssetCorsHeaders(fastnode).map(({ base, headers }) => ({
-        src: joinURL(escapeRegExp(joinURL(fastnode.options.baseURL, base)), "(.*)"),
+      ...getPublicAssetCorsHeaders(nitro).map(({ base, headers }) => ({
+        src: joinURL(escapeRegExp(joinURL(nitro.options.baseURL, base)), "(.*)"),
         headers,
         continue: true,
       })),
@@ -330,7 +367,10 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
         if (optOutPaths) {
           const redirect = routeRules.redirect as RedirectRuleOptions;
           let route = {
-            src: excludePaths(src, optOutPaths.map(routeSrc)),
+            src: excludePaths(
+              src,
+              optOutPaths.map((optOut) => optOut.src)
+            ),
             ...(methods && { methods }),
             status: redirect.status,
             headers: {
@@ -347,7 +387,7 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
           : [];
       }),
       // Skew protection
-      ...(fastnode.options.vercel?.skewProtection && fastnode.options.manifest?.deploymentId
+      ...(nitro.options.vercel?.skewProtection && nitro.options.manifest?.deploymentId
         ? [
             {
               src: "/.*",
@@ -359,7 +399,7 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
                 },
               ],
               headers: {
-                "Set-Cookie": `__vdpl=${fastnode.options.manifest.deploymentId}; Path=${fastnode.options.baseURL}; SameSite=Lax; Secure; HttpOnly`,
+                "Set-Cookie": `__vdpl=${nitro.options.manifest.deploymentId}; Path=${nitro.options.baseURL}; SameSite=Lax; Secure; HttpOnly`,
               },
               continue: true,
             },
@@ -391,25 +431,25 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
   } as VercelBuildConfigV3);
 
   // Schedules from scheduledTasks
-  if (getVercelSchedulesMode(fastnode.options)) {
-    if (!fastnode.options.static) {
-      const schedules = getVercelBuildOutputSchedules(fastnode);
+  if (getVercelSchedulesMode(nitro.options)) {
+    if (!nitro.options.static) {
+      const schedules = getVercelBuildOutputSchedules(nitro);
       if (Object.keys(schedules).length > 0) {
         config.schedules = { ...schedules, ...config.schedules };
       }
-    } else if (Object.keys(fastnode.options.scheduledTasks || {}).length > 0) {
-      fastnode.logger.warn(
+    } else if (Object.keys(nitro.options.scheduledTasks || {}).length > 0) {
+      nitro.logger.warn(
         "Scheduled tasks are not supported by the `vercel-static` preset. Use the `vercel` preset to run them with Vercel Schedules."
       );
     }
   }
   // Cron jobs from scheduledTasks
   else if (
-    fastnode.options.experimental.tasks &&
-    Object.keys(fastnode.options.scheduledTasks || {}).length > 0
+    nitro.options.experimental.tasks &&
+    Object.keys(nitro.options.scheduledTasks || {}).length > 0
   ) {
-    const cronPath = fastnode.options.vercel!.cronHandlerRoute || "/_vercel/cron";
-    const cronEntries = Object.keys(fastnode.options.scheduledTasks).map((schedule) => ({
+    const cronPath = nitro.options.vercel!.cronHandlerRoute || "/_vercel/cron";
+    const cronEntries = Object.keys(nitro.options.scheduledTasks).map((schedule) => ({
       path: cronPath,
       schedule,
     }));
@@ -417,11 +457,11 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
   }
 
   // Early return if we are building a static site
-  if (fastnode.options.static) {
+  if (nitro.options.static) {
     return config;
   }
 
-  const functionRules = getFunctionRules(fastnode);
+  const functionRules = getFunctionRules(nitro);
   config.routes!.push(
     // ISR rules
     ...rules
@@ -456,7 +496,7 @@ function generateBuildConfig(fastnode: Fastnode, o11Routes?: ObservabilityRoute[
     })),
     // If we are using an ISR function as a fallback
     // then we do not need to output the below fallback route as well
-    ...(fastnode.options.routeRules["/**"]?.isr
+    ...(nitro.options.routeRules["/**"]?.isr
       ? []
       : [
           {
@@ -565,18 +605,17 @@ export interface VercelConfig {
   bunVersion?: string;
 }
 
-export async function resolveVercelRuntime(fastnode: Fastnode) {
-  // 1. Respect explicit runtime from fastnode config
-  let runtime: VercelServerlessFunctionConfig["runtime"] =
-    fastnode.options.vercel?.functions?.runtime;
+export async function resolveVercelRuntime(nitro: Nitro) {
+  // 1. Respect explicit runtime from nitro config
+  let runtime: VercelServerlessFunctionConfig["runtime"] = nitro.options.vercel?.functions?.runtime;
 
   if (runtime) {
     // Already specified
     return runtime;
   }
 
-  const engines = (await readPackageJSON(fastnode.options.rootDir).catch(() => undefined))?.engines;
-  const vercelConfig = await readVercelConfig(fastnode.options.rootDir);
+  const engines = (await readPackageJSON(nitro.options.rootDir).catch(() => undefined))?.engines;
+  const vercelConfig = await readVercelConfig(nitro.options.rootDir);
 
   // 2. engines in package.json, 3. bunVersion in vercel.json, 4. runtime used to build.
   // Same precedence as Vercel: with both engines set, bun also needs bunVersion.
@@ -590,7 +629,7 @@ export async function resolveVercelRuntime(fastnode: Fastnode) {
     });
   } else {
     if (engines?.node && (engines.bun || vercelConfig.bunVersion)) {
-      fastnode.logger.warn(
+      nitro.logger.warn(
         "Using Node.js because `engines.node` is set in `package.json`. To use Bun, set both `engines.bun` in `package.json` and `bunVersion` in `vercel.json`."
       );
     }
@@ -598,7 +637,7 @@ export async function resolveVercelRuntime(fastnode: Fastnode) {
     // Newest supported Node.js version allowed by engines.node
     let usedNodeVersion = engines?.node ? await getEnginesNodeVersion(engines.node) : undefined;
     if (engines?.node && !usedNodeVersion) {
-      fastnode.logger.warn(
+      nitro.logger.warn(
         `\`engines.node\` (\`${engines.node}\`) in \`package.json\` does not match a supported Vercel Node.js version (${SUPPORTED_NODE_VERSIONS.join(", ")}). Using the Node.js version of the build instead.`
       );
     }
@@ -613,10 +652,10 @@ export async function resolveVercelRuntime(fastnode: Fastnode) {
     runtime = `nodejs${usedNodeVersion}.x`;
   }
 
-  // Synchronize back to fastnode config
-  fastnode.options.vercel ??= {} as any;
-  fastnode.options.vercel!.functions ??= {} as any;
-  fastnode.options.vercel!.functions!.runtime = runtime;
+  // Synchronize back to nitro config
+  nitro.options.vercel ??= {} as any;
+  nitro.options.vercel!.functions ??= {} as any;
+  nitro.options.vercel!.functions!.runtime = runtime;
 
   return runtime;
 }
@@ -662,27 +701,27 @@ type ObservabilityRoute = {
   dest: string; // function name
 };
 
-export function getObservabilityRoutes(fastnode: Fastnode): ObservabilityRoute[] {
+export function getObservabilityRoutes(nitro: Nitro): ObservabilityRoute[] {
   // Vercel resolves functions and static files from a single path to output
   // map that functions are added to last, so a function at the path of a
   // prerendered file hides that file and serves the route with SSR on every
   // request (#4242).
   const prerenderedPaths = new Set(
-    (fastnode._prerenderedRoutes || [])
+    (nitro._prerenderedRoutes || [])
       .filter((route) => route.fileName)
       .map((route) => route.route.replace(SURROUNDING_SLASH_RE, ""))
   );
 
   // ISR routes are served by their ISR function, so they need neither an
   // observability function nor a `config.json` route (#3563, #4447).
-  const routeRulesRouter = createPatternRouter(fastnode.options.routeRules);
+  const routeRulesRouter = createPatternRouter(nitro.options.routeRules);
   const hasISR = (route: string) =>
     (defu({}, ...matchPattern(routeRulesRouter, route).reverse()) as NormalizedRouteRules).isr;
 
   const routePatterns = [
     ...new Set([
-      ...(fastnode.options.ssrRoutes || []),
-      ...[...fastnode.scannedHandlers, ...fastnode.options.handlers]
+      ...(nitro.options.ssrRoutes || []),
+      ...[...nitro.scannedHandlers, ...nitro.options.handlers]
         .filter((h) => !h.middleware && h.route)
         .map((h) => h.route!),
     ]),
@@ -690,7 +729,7 @@ export function getObservabilityRoutes(fastnode: Fastnode): ObservabilityRoute[]
     (route) =>
       !prerenderedPaths.has(route.replace(SURROUNDING_SLASH_RE, "")) &&
       !hasISR(route) &&
-      !isPrivateScheduleRoute(fastnode, route)
+      !isPrivateScheduleRoute(nitro, route)
   );
 
   return sortRoutes(routePatterns).map((route) => ({
@@ -703,17 +742,17 @@ export function getObservabilityRoutes(fastnode: Fastnode): ObservabilityRoute[]
  * `vercel.functionRules`, without the rule for the private scheduled tasks function, which is
  * written separately and must not get a public route.
  */
-function getFunctionRules(fastnode: Fastnode) {
-  const functionRules = fastnode.options.vercel?.functionRules;
-  if (!functionRules || !getVercelScheduleFunction(fastnode)) {
+function getFunctionRules(nitro: Nitro) {
+  const functionRules = nitro.options.vercel?.functionRules;
+  if (!functionRules || !getVercelScheduleFunction(nitro)) {
     return functionRules;
   }
   const { [SCHEDULE_HANDLER_ROUTE]: _scheduleRule, ...rest } = functionRules;
   return rest;
 }
 
-function isPrivateScheduleRoute(fastnode: Fastnode, route: string) {
-  return route === SCHEDULE_HANDLER_ROUTE && !!getVercelScheduleFunction(fastnode);
+function isPrivateScheduleRoute(nitro: Nitro, route: string) {
+  return route === SCHEDULE_HANDLER_ROUTE && !!getVercelScheduleFunction(nitro);
 }
 
 // Output is a destination pathname to function name
@@ -775,7 +814,8 @@ async function createFunctionDirWithCustomConfig(
   serverDir: string,
   baseFunctionConfig: VercelServerlessFunctionConfig,
   overrides: VercelServerlessFunctionConfig,
-  functionPath: string
+  functionPath: string,
+  excluder: FileExcluder
 ) {
   await fsp.cp(serverDir, funcDir, {
     recursive: true,
@@ -800,7 +840,12 @@ async function createFunctionDirWithCustomConfig(
     }
   }
 
-  await writeFile(resolve(funcDir, ".vc-config.json"), JSON.stringify(mergedConfig, null, 2));
+  const { excludeFiles, ...vcConfig } = mergedConfig;
+  await excluder.exclude(funcDir, excludeFiles, {
+    handler: vcConfig.handler as string | undefined,
+  });
+
+  await writeFile(resolve(funcDir, ".vc-config.json"), JSON.stringify(vcConfig, null, 2));
 }
 
 async function writePrerenderConfig(
@@ -871,24 +916,31 @@ function matchPattern<T>(router: RouterContext<{ route: string; data: T }>, patt
     .map(({ data }) => data.data);
 }
 
+/** Paths of a rule that the runtime does not redirect, as `src` matches them. */
+type OptOut = ReturnType<typeof parseRouteKey> & { key: string; src: RegExp; atTarget?: true };
+
 /**
- * Paths of the `redirect: false` rules that keep a CDN redirect from matching,
- * or `undefined` when one opts out only some of the methods of the redirect,
- * which a route cannot express, so the redirect is left to the server function.
+ * Opted out paths that keep the CDN redirect `key` from matching: the paths of
+ * more specific `redirect: false` rules and redirect targets, and of its own
+ * target. `undefined` when one opts out only some of the methods of the
+ * redirect, which a route cannot express, so the redirect is left to the
+ * server function.
  */
-function getOptOutPaths(
-  redirect: ReturnType<typeof parseRouteKey>,
-  optOuts: ReturnType<typeof parseRouteKey>[]
-): string[] | undefined {
-  const paths: string[] = [];
+function getOptOutPaths(key: string, optOuts: OptOut[]): OptOut[] | undefined {
+  const redirect = parseRouteKey(key);
+  const paths: OptOut[] = [];
   for (const optOut of optOuts) {
+    if (optOut.key === key) {
+      paths.push(optOut);
+      continue;
+    }
     const comparison = compareRoutes(redirect.path, optOut.path);
     if (comparison !== "superset" && comparison !== "equal") {
       continue;
     }
     if (!optOut.methods) {
       if (comparison === "superset") {
-        paths.push(optOut.path);
+        paths.push(optOut);
       }
       continue;
     }
@@ -899,12 +951,52 @@ function getOptOutPaths(
       comparison === "superset" &&
       redirect.methods?.every((method) => optOut.methods!.includes(method))
     ) {
-      paths.push(optOut.path);
+      paths.push(optOut);
       continue;
     }
     return undefined;
   }
   return paths;
+}
+
+/**
+ * Regex source of the paths that h3 treats as already at the target of a
+ * redirect from `route`, where it does not redirect: the target path, or for a
+ * `**` target, the paths it can resolve to. Targets on another host, `/**`
+ * and targets that `route` cannot match have none.
+ */
+function atTargetSrc(to: string, route: string): string | undefined {
+  if (!to.startsWith("/") || to[1] === "/" || to[1] === "\\") {
+    return;
+  }
+  const path = to.replace(/[?#][\s\S]*$/, "");
+  const catchAll = TRAILING_CATCH_ALL_RE.test(route);
+  // Assume an overlap when the target is not a plain route pattern
+  if (
+    path.split("/").every((segment) => segment === "**" || !ROUTE_SPECIAL_CHARS_RE.test(segment)) &&
+    compareRoutes(route, path) === "disjoint"
+  ) {
+    return;
+  }
+  if (path.endsWith("/**") && (to.endsWith("/**") || catchAll)) {
+    const prefix = servedPath(path.slice(0, -3));
+    return prefix ? `${escapeRegExp(prefix)}(?:/.*)?` : undefined;
+  }
+  const index = catchAll ? path.indexOf("**") : -1;
+  if (index === -1) {
+    return escapeRegExp(servedPath(path));
+  }
+  if (!path.endsWith("/", index)) {
+    return;
+  }
+  const prefix = servedPath(path.slice(0, index));
+  const suffix = servedPath("/" + path.slice(path.lastIndexOf("**") + 2)).slice(1);
+  return prefix === "/" && !suffix ? undefined : `${escapeRegExp(prefix)}.*${escapeRegExp(suffix)}`;
+}
+
+/** A path as a request URL has it, percent-encoded. */
+function servedPath(path: string): string {
+  return path && new URL(`http://localhost${path}`).pathname;
 }
 
 /**

@@ -128,6 +128,22 @@ export interface VercelServerlessFunctionConfig {
    */
   experimentalTriggers?: VercelFunctionTrigger[];
 
+  /**
+   * Glob pattern(s) of files to remove from the function, matched against the built function
+   * output (`index.mjs`, `_chunks/`, `node_modules/`, ...), not source paths
+   * (e.g. `node_modules/sharp/**`). Patterns starting with `!` keep the files they match, and a
+   * pattern that names a directory removes all of it. The function handler cannot be removed.
+   *
+   * Symlinks are not followed: a pattern that matches a symlink removes the link only.
+   * Dependencies with multiple versions in the bundle are stored in `node_modules/.nf3/<name>@<version>/`.
+   * Removing a dependency doesn't remove the dependencies only it imports.
+   *
+   * Make sure the function never loads an excluded file at runtime.
+   *
+   * Nitro applies it at build time. It is not written to `.vc-config.json`.
+   */
+  excludeFiles?: string | string[];
+
   [key: string]: unknown;
 }
 
@@ -150,7 +166,7 @@ export interface VercelOptions {
    * If you have enabled skew protection in the Vercel dashboard, it will
    * be enabled by default.
    *
-   * You can disable the Fastnode integration by setting this option to `false`.
+   * You can disable the Nitro integration by setting this option to `false`.
    */
   skewProtection?: boolean;
 
@@ -159,10 +175,10 @@ export interface VercelOptions {
    *
    * Immutable assets are served from the reserved `/_vercel/immutable/` base
    * (without the deployment-scoped `?dpl` query), so they can be shared across
-   * deployments to improve cross-deployment caching. Fastnode also writes an
+   * deployments to improve cross-deployment caching. Nitro also writes an
    * `immutable.json` manifest listing each emitted immutable file.
    *
-   * Opt in by setting this to `true` or the `FASTNODE_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED`
+   * Opt in by setting this to `true` or the `NITRO_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED`
    * environment variable. When building on Vercel, immutable output is only
    * produced if the deployment supports it (`VERCEL_IMMUTABLE_STATIC_FILES_ENABLED`);
    * otherwise it is skipped with a warning.
@@ -176,7 +192,7 @@ export interface VercelOptions {
   /**
    * Handler format to use for Vercel Serverless Functions.
    *
-   * Using `node` format enables compatibility with Node.js specific APIs in your Fastnode application (e.g., `req.runtime.node`).
+   * Using `node` format enables compatibility with Node.js specific APIs in your Nitro application (e.g., `req.runtime.node`).
    *
    * Possible values are: `web` (default) and `node`.
    */
@@ -186,7 +202,7 @@ export interface VercelOptions {
    * The route path for the Vercel cron handler endpoint.
    *
    * When `experimental.tasks` and `scheduledTasks` are configured,
-   * Fastnode registers a cron handler at this path that Vercel invokes
+   * Nitro registers a cron handler at this path that Vercel invokes
    * on each scheduled cron trigger.
    *
    * @default "/_vercel/cron"
@@ -195,8 +211,8 @@ export interface VercelOptions {
   cronHandlerRoute?: string;
 
   /**
-   * Run [`scheduledTasks`](https://fastnode.khulnasoft.com/docs/tasks#scheduled-tasks) with Vercel Schedules
-   * instead of Vercel Cron Jobs. Fastnode emits one schedule per task in the Build Output API.
+   * Run [`scheduledTasks`](https://nitro.build/docs/tasks#scheduled-tasks) with Vercel Schedules
+   * instead of Vercel Cron Jobs. Nitro emits one schedule per task in the Build Output API.
    *
    * - `"private"`: every schedule targets a private function that runs the task. Only Vercel
    *   Schedules can invoke it, so there is no public cron endpoint and no `CRON_SECRET` is needed.
@@ -207,7 +223,7 @@ export interface VercelOptions {
    * Under `vercel dev`, the local Schedules broker runs scheduled tasks instead of the
    * in-process scheduler.
    *
-   * Defaults to the `FASTNODE_VERCEL_SCHEDULES` environment variable (`private` or `public`).
+   * Defaults to the `NITRO_VERCEL_SCHEDULES` environment variable (`private` or `public`).
    *
    * @experimental Vercel Schedules is in beta.
    * @default false
@@ -221,8 +237,8 @@ export interface VercelOptions {
    *
    * @example
    * ```ts
-   * // fastnode.config.ts
-   * import { defineConfig } from "fastnode";
+   * // nitro.config.ts
+   * import { defineConfig } from "nitro";
    *
    * export default defineConfig({
    *   vercel: {
@@ -235,10 +251,10 @@ export interface VercelOptions {
    *
    * ```ts
    * // server/plugins/queues.ts
-   * import { definePlugin } from "fastnode";
+   * import { definePlugin } from "nitro";
    *
-   * export default definePlugin((fastnode) => {
-   *   fastnode.hooks.hook("vercel:queue", ({ message, metadata }) => {
+   * export default definePlugin((nitro) => {
+   *   nitro.hooks.hook("vercel:queue", ({ message, metadata }) => {
    *     console.log(`Received message on ${metadata.topicName}:`, message);
    *   });
    * });
@@ -309,7 +325,7 @@ export type PrerenderFunctionConfig = {
   /**
    * When `true`, the query string will be present on the `request` argument passed to the invoked function. The `allowQuery` filter still applies.
    *
-   * Fastnode sets this to `true` when the `isr` route rule has a non-empty `allowQuery` and no `passQuery`.
+   * Nitro sets this to `true` when the `isr` route rule has a non-empty `allowQuery` and no `passQuery`.
    */
   passQuery?: boolean;
 
@@ -321,8 +337,8 @@ export type PrerenderFunctionConfig = {
   exposeErrBody?: boolean;
 };
 
-declare module "fastnode/types" {
-  export interface FastnodeRuntimeHooks {
+declare module "nitro/types" {
+  export interface NitroRuntimeHooks {
     "vercel:queue": (_: {
       message: unknown;
       metadata: OptionalDepType<MessageMetadata, VercelQueueMessageMetadata>;

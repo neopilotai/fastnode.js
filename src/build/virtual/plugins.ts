@@ -1,17 +1,17 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import { hash } from "../../utils/hash.ts";
 
-export default function plugins(fastnode: Fastnode) {
+export default function plugins(nitro: Nitro) {
   return {
-    id: "#fastnode/virtual/plugins",
+    id: "#nitro/virtual/plugins",
     template: () => {
-      const fastnodePlugins = [...new Set(fastnode.options.plugins)];
+      const nitroPlugins = [...new Set(nitro.options.plugins)];
 
       return /* js */ `
-  ${fastnodePlugins.map((plugin) => /* js */ `import _${hash(plugin)} from "${plugin}";`).join("\n")}
+  ${nitroPlugins.map((plugin) => /* js */ `import _${hash(plugin)} from "${plugin}";`).join("\n")}
 
   export const plugins = [
-    ${fastnodePlugins.map((plugin) => `_${hash(plugin)}`).join(",\n")}
+    ${nitroPlugins.map((plugin) => `_${hash(plugin)}`).join(",\n")}
   ]
       `;
     },

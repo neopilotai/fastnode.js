@@ -1,12 +1,12 @@
 {
   "type": "module",
   "scripts": {
-    "build": "fastnode build",
-    "dev": "fastnode dev"
+    "build": "nitro build",
+    "dev": "nitro dev"
   },
   "devDependencies": {
-    "fastify": "^5.12.7",
-    "fastnode": "latest",
+    "fastify": "^5.12.8",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }

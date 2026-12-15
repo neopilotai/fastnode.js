@@ -1,4 +1,4 @@
-import { serverFetch } from "fastnode";
+import { serverFetch } from "nitro";
 
 export default async () => {
   const res = await serverFetch("/build/test.txt");

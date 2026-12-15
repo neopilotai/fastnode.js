@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
   build: { outDir: "dist/public" },
-  plugins: [fastnode({ output: { dir: "dist" } })],
+  plugins: [nitro({ output: { dir: "dist" } })],
 });

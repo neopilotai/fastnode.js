@@ -8,12 +8,12 @@ icon: i-lucide-settings
 
 > Environment-aware configuration with runtime access.
 
-<!-- automd:ui-code-tree src="../../examples/runtime-config" default="fastnode.config.ts" ignore="README.md,GUIDE.md" expandAll -->
+<!-- automd:ui-code-tree src="../../examples/runtime-config" default="nitro.config.ts" ignore="README.md,GUIDE.md" expandAll -->
 
-::code-tree{defaultValue="fastnode.config.ts" expandAll}
+::code-tree{defaultValue="nitro.config.ts" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({
   serverDir: "./",
@@ -27,19 +27,19 @@ export default defineConfig({
 {
   "type": "module",
   "scripts": {
-    "dev": "fastnode dev",
-    "build": "fastnode build"
+    "dev": "nitro dev",
+    "build": "nitro build"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
 ```
 
 ```ts [server.ts]
-import { defineHandler } from "fastnode";
-import { useRuntimeConfig } from "fastnode/runtime-config";
+import { defineHandler } from "nitro";
+import { useRuntimeConfig } from "nitro/runtime-config";
 
 export default defineHandler((event) => {
   const runtimeConfig = useRuntimeConfig();
@@ -49,15 +49,15 @@ export default defineHandler((event) => {
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig"
+  "extends": "nitro/tsconfig"
 }
 ```
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ::
@@ -70,10 +70,10 @@ Runtime config lets you define configuration values that can be overridden by en
 
 ## Define Config Schema
 
-Declare your runtime config with default values in `fastnode.config.ts`:
+Declare your runtime config with default values in `nitro.config.ts`:
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({
   serverDir: "./",
@@ -88,8 +88,8 @@ export default defineConfig({
 Use `useRuntimeConfig` to access configuration values in your handlers:
 
 ```ts [server.ts]
-import { defineHandler } from "fastnode";
-import { useRuntimeConfig } from "fastnode/runtime-config";
+import { defineHandler } from "nitro";
+import { useRuntimeConfig } from "nitro/runtime-config";
 
 export default defineHandler((event) => {
   const runtimeConfig = useRuntimeConfig();
@@ -99,11 +99,11 @@ export default defineHandler((event) => {
 
 ## Environment Variables
 
-Override config values via environment variables prefixed with `FASTNODE_`:
+Override config values via environment variables prefixed with `NITRO_`:
 
 ```sh [.env]
 # NEVER COMMIT SENSITIVE DATA. THIS IS ONLY FOR DEMO PURPOSES.
-FASTNODE_API_KEY=secret-api-key
+NITRO_API_KEY=secret-api-key
 ```
 
 <!-- /automd -->

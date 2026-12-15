@@ -3,13 +3,13 @@ import { resolve } from "pathe";
 import { describe, expect, it } from "vitest";
 import { setupTest } from "../tests.ts";
 
-describe("fastnode:preset:static", async () => {
+describe("nitro:preset:static", async () => {
   const ctx = await setupTest("static");
   it("should not generate a server folder", async () => {
     const contents = (await fsp.readdir(resolve(ctx.outDir))).sort();
     expect(contents).toMatchInlineSnapshot(`
       [
-        "fastnode.json",
+        "nitro.json",
         "public",
       ]
     `);

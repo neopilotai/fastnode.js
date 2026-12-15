@@ -1,8 +1,8 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 import { writeEdgeOneConfig } from "./utils.ts";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
-const edgeone = defineFastnodePreset(
+const edgeone = defineNitroPreset(
   {
     extends: "node-server",
     entry: "./edgeone/runtime/edgeone",
@@ -18,8 +18,8 @@ const edgeone = defineFastnodePreset(
       },
     },
     hooks: {
-      async compiled(fastnode: Fastnode) {
-        await writeEdgeOneConfig(fastnode);
+      async compiled(nitro: Nitro) {
+        await writeEdgeOneConfig(nitro);
       },
     },
   },

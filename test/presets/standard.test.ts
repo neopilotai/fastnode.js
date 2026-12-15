@@ -1,11 +1,11 @@
 import { resolve } from "pathe";
 import { describe } from "vitest";
-import { setupTest, testFastnode } from "../tests.ts";
+import { setupTest, testNitro } from "../tests.ts";
 
-describe("fastnode:standard", async () => {
+describe("nitro:standard", async () => {
   const ctx = await setupTest("standard");
 
-  testFastnode(ctx, async () => {
+  testNitro(ctx, async () => {
     const entryPath = resolve(ctx.outDir, "server/index.mjs");
     const fetchHandler = await import(entryPath).then((m) => m.default.fetch);
 

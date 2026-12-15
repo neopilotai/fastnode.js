@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
   environments: {
@@ -12,5 +12,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [fastnode({ preset: "standard", serverDir: "./" })],
+  plugins: [nitro({ preset: "standard", serverDir: "./" })],
 });

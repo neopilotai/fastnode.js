@@ -5,7 +5,7 @@ import type { ResolvedRouteRules } from "./route-rules.ts";
 declare module "srvx" {
   interface ServerRequestContext {
     routeRules?: Readonly<ResolvedRouteRules>;
-    fastnode?: {
+    nitro?: {
       errors?: { error?: Error; context: CapturedErrorContext }[];
     };
   }

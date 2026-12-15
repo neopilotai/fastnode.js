@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 
-const upsun = defineFastnodePreset(
+const upsun = defineNitroPreset(
   {
     extends: "node-server",
     serveStatic: true,

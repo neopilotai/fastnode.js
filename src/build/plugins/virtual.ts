@@ -1,11 +1,13 @@
 import type { Plugin, ResolvedId } from "rollup";
 import { pathRegExp } from "../../utils/regex.ts";
-import { runtimeDependencies, runtimeDir } from "#fastnode/meta";
+import { runtimeDependencies, runtimeDir } from "#nitro/meta";
 
 export type VirtualModule = {
   id: string;
   moduleSideEffects?: boolean;
   template: string | (() => string | Promise<string>);
+  /** Files the module is rendered from: rebuilt (in development) when they change. */
+  watchFiles?: () => string[];
 };
 
 export function virtual(input: VirtualModule[]): Plugin {
@@ -18,15 +20,15 @@ export function virtual(input: VirtualModule[]): Plugin {
     modules.set(mod.id, { module: mod, render });
   }
 
-  const include: RegExp[] = [/^#fastnode\/virtual/];
+  const include: RegExp[] = [/^#nitro\/virtual/];
 
-  const extraIds = [...modules.keys()].filter((key) => !key.startsWith("#fastnode/virtual"));
+  const extraIds = [...modules.keys()].filter((key) => !key.startsWith("#nitro/virtual"));
   if (extraIds.length > 0) {
     include.push(new RegExp(`^(${extraIds.map((id) => pathRegExp(id)).join("|")})$`));
   }
 
   return {
-    name: "fastnode:virtual",
+    name: "nitro:virtual",
     api: {
       modules,
     },
@@ -41,16 +43,18 @@ export function virtual(input: VirtualModule[]): Plugin {
             moduleSideEffects: mod.module.moduleSideEffects ?? false,
           };
         }
-        return undefined;
       },
     },
     load: {
       order: "pre",
       filter: { id: include },
-      handler: async (id) => {
+      async handler(id) {
         const mod = modules.get(id);
         if (!mod) {
           return null;
+        }
+        for (const file of mod.module.watchFiles?.() || []) {
+          this.addWatchFile(file);
         }
         return {
           code: await mod.render(),
@@ -65,17 +69,15 @@ export function virtualDeps(): Plugin {
   const cache = new Map<string, ResolvedId | null | Promise<ResolvedId | null>>();
 
   return {
-    name: "fastnode:virtual-deps",
+    name: "nitro:virtual-deps",
     resolveId: {
       order: "pre",
       filter: {
-        id: new RegExp(
-          `^(#fastnode|${runtimeDependencies.map((dep) => pathRegExp(dep)).join("|")})`
-        ),
+        id: new RegExp(`^(#nitro|${runtimeDependencies.map((dep) => pathRegExp(dep)).join("|")})`),
       },
       handler(id, importer) {
         // https://github.com/rolldown/rolldown/issues/7529
-        if (!importer || !importer.startsWith("#fastnode/virtual")) {
+        if (!importer || !importer.startsWith("#nitro/virtual")) {
           return;
         }
         let resolved = cache.get(id);

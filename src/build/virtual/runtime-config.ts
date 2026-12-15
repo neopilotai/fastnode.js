@@ -1,11 +1,11 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
-export default function runtimeConfig(fastnode: Fastnode) {
+export default function runtimeConfig(nitro: Nitro) {
   return {
-    id: "#fastnode/virtual/runtime-config",
+    id: "#nitro/virtual/runtime-config",
     template: () => {
       return /* js */ `export const runtimeConfig = ${JSON.stringify(
-        fastnode.options.runtimeConfig || {}
+        nitro.options.runtimeConfig || {}
       )};`;
     },
   };

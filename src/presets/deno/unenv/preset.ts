@@ -1,4 +1,5 @@
 import type { PresetEnv } from "../../../build/env.ts";
+import { builtinAliases } from "../../../build/plugins/builtins.ts";
 import * as denoCompat from "./node-compat.ts";
 
 // https://platform-node-compat.deno.dev/
@@ -6,16 +7,9 @@ import * as denoCompat from "./node-compat.ts";
 
 export const unenvDeno: PresetEnv = {
   builtinModules: denoCompat.builtnNodeModules,
-  alias: {
-    ...Object.fromEntries(
-      denoCompat.builtnNodeModules.flatMap((m) => [
-        [m, m],
-        [m.replace("node:", ""), m],
-      ])
-    ),
-  },
+  alias: builtinAliases(denoCompat.builtnNodeModules),
   inject: {
-    global: "#fastnode/runtime/polyfills/globalthis",
+    global: "#nitro/runtime/polyfills/globalthis",
     process: "node:process",
     clearImmediate: ["node:timers", "clearImmediate"],
     setImmediate: ["node:timers", "setImmediate"],

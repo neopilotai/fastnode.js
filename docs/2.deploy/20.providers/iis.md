@@ -1,6 +1,6 @@
 # IIS
 
-> Deploy Fastnode apps to IIS.
+> Deploy Nitro apps to IIS.
 
 ## Using [IISnode](https://github.com/Azure/iisnode)
 
@@ -24,14 +24,14 @@ You can use the IIS HttpPlatformHandler directly.
 
 ## IIS config options
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({
   iis: {
-    // merge a pre-existing web.config file into the Fastnode default file
+    // merge a pre-existing web.config file into the Nitro default file
     mergeConfig: true,
-    // override the default Fastnode web.config file altogether
+    // override the default Nitro web.config file altogether
     overrideConfig: false,
   },
 });

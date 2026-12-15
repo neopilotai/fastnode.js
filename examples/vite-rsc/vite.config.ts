@@ -1,12 +1,12 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 import rsc from "@vitejs/plugin-rsc";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [
-    fastnode(),
+    nitro(),
     rsc({
       serverHandler: false,
       entries: {

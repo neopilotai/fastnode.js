@@ -1,4 +1,4 @@
-import { defineHandler } from "fastnode";
-import { fetch } from "fastnode";
+import { defineHandler } from "nitro";
+import { fetch } from "nitro";
 
 export default defineHandler(() => fetch("/hello"));

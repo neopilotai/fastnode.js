@@ -1,40 +1,40 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 import { writeFile } from "../_utils/fs.ts";
-import { version as fastnodeVersion } from "#fastnode/meta";
+import { version as nitroVersion } from "#nitro/meta";
 import { join, relative } from "pathe";
 import { stringifyYAML } from "confbox";
 import type { AppHostingOutputBundleConfig } from "./types.ts";
 
 export type { FirebaseOptions as PresetOptions } from "./types.ts";
 
-const firebaseAppHosting = defineFastnodePreset(
+const firebaseAppHosting = defineNitroPreset(
   {
     extends: "node-server",
     serveStatic: true,
     hooks: {
-      async compiled(fastnode) {
-        const serverEntry = join(fastnode.options.output.serverDir, "index.mjs");
+      async compiled(nitro) {
+        const serverEntry = join(nitro.options.output.serverDir, "index.mjs");
         await writeFile(
-          join(fastnode.options.rootDir, ".apphosting/bundle.yaml"),
+          join(nitro.options.rootDir, ".apphosting/bundle.yaml"),
           stringifyYAML({
             version: "v1",
             runConfig: {
-              runCommand: `node ${relative(fastnode.options.rootDir, serverEntry)}`,
-              ...fastnode.options.firebase?.appHosting,
+              runCommand: `node ${relative(nitro.options.rootDir, serverEntry)}`,
+              ...nitro.options.firebase?.appHosting,
             },
             metadata: {
-              framework: fastnode.options.framework.name || "fastnode",
-              frameworkVersion: fastnode.options.framework.version || "2.x",
-              adapterPackageName: "fastnode",
-              adapterVersion: fastnodeVersion,
+              framework: nitro.options.framework.name || "nitro",
+              frameworkVersion: nitro.options.framework.version || "2.x",
+              adapterPackageName: "nitro",
+              adapterVersion: nitroVersion,
             },
             outputFiles: {
               serverApp: {
-                include: [relative(fastnode.options.rootDir, fastnode.options.output.dir)],
+                include: [relative(nitro.options.rootDir, nitro.options.output.dir)],
               },
             },
           } satisfies AppHostingOutputBundleConfig),
-          true
+          nitro.logger
         );
       },
     },

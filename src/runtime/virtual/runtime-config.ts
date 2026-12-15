@@ -1,7 +1,7 @@
 import "./_runtime_warn.ts";
-import type { FastnodeRuntimeConfig } from "fastnode/types";
+import type { NitroRuntimeConfig } from "nitro/types";
 
-export const runtimeConfig: FastnodeRuntimeConfig = {
+export const runtimeConfig: NitroRuntimeConfig = {
   app: {},
-  fastnode: {},
+  nitro: {},
 };

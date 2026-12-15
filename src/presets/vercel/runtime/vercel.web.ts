@@ -1,12 +1,12 @@
-import "#fastnode/virtual/polyfills";
+import "#nitro/virtual/polyfills";
 import wsAdapter from "crossws/adapters/vercel";
-import { useFastnodeApp, getRouteRules } from "fastnode/app";
-import { resolveWebsocketHooks } from "#fastnode/runtime/app";
+import { useNitroApp, getRouteRules } from "nitro/app";
+import { resolveWebsocketHooks } from "#nitro/runtime/app";
 
 import type { ServerRequest } from "srvx";
 import { isrRouteRewrite } from "./isr.ts";
 
-const fastnodeApp = useFastnodeApp();
+const nitroApp = useNitroApp();
 
 const ws = import.meta._websocket ? wsAdapter({ resolve: resolveWebsocketHooks }) : undefined;
 
@@ -46,6 +46,6 @@ export default {
 
     req.waitUntil = context?.waitUntil;
 
-    return fastnodeApp.fetch(req);
+    return nitroApp.fetch(req);
   },
 };

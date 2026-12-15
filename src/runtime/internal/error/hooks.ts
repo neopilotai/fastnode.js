@@ -1,8 +1,8 @@
-import { useFastnodeApp } from "../app.ts";
+import { useNitroApp } from "../app.ts";
 
 function _captureError(error: Error, type: string): void {
   console.error(`[${type}]`, error);
-  useFastnodeApp().captureError?.(error, { tags: [type] });
+  useNitroApp().captureError?.(error, { tags: [type] });
 }
 
 export function trapUnhandledErrors(): void {

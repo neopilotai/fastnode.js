@@ -1,4 +1,4 @@
 import "./_runtime_warn.ts";
-import type { FastnodeAppPlugin } from "fastnode/types";
+import type { NitroAppPlugin } from "nitro/types";
 
-export const plugins: FastnodeAppPlugin[] = [];
+export const plugins: NitroAppPlugin[] = [];

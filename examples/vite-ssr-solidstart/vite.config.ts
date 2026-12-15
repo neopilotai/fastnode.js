@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import { solidStart } from "@solidjs/start/config";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  plugins: [solidStart(), fastnode()],
+  plugins: [solidStart(), nitro()],
 });

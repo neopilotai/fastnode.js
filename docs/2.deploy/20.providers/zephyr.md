@@ -1,6 +1,6 @@
 # Zephyr Cloud
 
-> Deploy Fastnode apps to [Zephyr Cloud](https://zephyr-cloud.io).
+> Deploy Nitro apps to [Zephyr Cloud](https://zephyr-cloud.io).
 
 **Preset:** `zephyr`
 
@@ -9,7 +9,7 @@
 For most Zephyr-specific topics such as BYOC, cloud integrations, environments, and CI/CD authentication, refer to the [Zephyr Cloud docs](https://docs.zephyr-cloud.io).
 
 ::note
-Zephyr is a little different from most Fastnode deployment providers. Instead of targeting a single hosting vendor directly, Zephyr acts as a deployment control plane on top of either Zephyr-managed infrastructure or your own cloud integrations.
+Zephyr is a little different from most Nitro deployment providers. Instead of targeting a single hosting vendor directly, Zephyr acts as a deployment control plane on top of either Zephyr-managed infrastructure or your own cloud integrations.
 ::
 
 ## BYOC model
@@ -18,24 +18,24 @@ Zephyr supports a BYOC (Bring Your Own Cloud) model. In Zephyr's architecture, t
 
 This lets you keep Zephyr's deployment workflow while using any supported Zephyr cloud integration. See the [Zephyr BYOC docs](https://docs.zephyr-cloud.io/features/byoc) for the current list of supported providers.
 
-## Deploy with Fastnode CLI
+## Deploy with Nitro CLI
 
-Use Fastnode's deploy command to build and upload your app to Zephyr in one step:
+Use Nitro's deploy command to build and upload your app to Zephyr in one step:
 
 ```bash
-npx fastnode deploy --preset zephyr
+npx nitro deploy --preset zephyr
 ```
 
-Fastnode will upload the generated output using `zephyr-agent`. If `zephyr-agent` is missing, Fastnode will prompt to install it locally. In CI, add it to your dependencies (or enable [`deps.install`](/config/build#deps)).
+Nitro will upload the generated output using `zephyr-agent`. If `zephyr-agent` is missing, Nitro will prompt to install it locally. In CI, add it to your dependencies (or enable [`deps.install`](/config/build#deps)).
 
 ## Deploy during build
 
-For Zephyr, the recommended workflow is to deploy during `fastnode build` and treat the build as the primary deployment step.
+For Zephyr, the recommended workflow is to deploy during `nitro build` and treat the build as the primary deployment step.
 
-If your CI pipeline already runs `fastnode build`, enable deployment during the build step:
+If your CI pipeline already runs `nitro build`, enable deployment during the build step:
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({
   preset: "zephyr",
@@ -49,10 +49,10 @@ Then your normal build command is enough:
 
 :pm-run{script="build"}
 
-After the build finishes, Fastnode uploads the generated output to Zephyr, deploys it to the edge, and prints the deployment URL:
+After the build finishes, Nitro uploads the generated output to Zephyr, deploys it to the edge, and prints the deployment URL:
 
 ```txt
-◐ Building [Fastnode] (preset: zephyr, compatibility: YYYY-MM-DD)
+◐ Building [Nitro] (preset: zephyr, compatibility: YYYY-MM-DD)
 ...
 ZEPHYR   Uploaded local snapshot in 110ms
 ZEPHYR   Deployed to Zephyr's edge in 700ms.
@@ -91,6 +91,6 @@ For more advanced CI/CD setups, Zephyr also documents organization-level server-
 
 ### `zephyr.deployOnBuild`
 
-Deploy to Zephyr during `fastnode build` when using the `zephyr` preset.
+Deploy to Zephyr during `nitro build` when using the `zephyr` preset.
 
 - Default: `false`

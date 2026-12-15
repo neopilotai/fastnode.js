@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 
-const zerops = defineFastnodePreset(
+const zerops = defineNitroPreset(
   {
     extends: "node-server",
     serveStatic: true,
@@ -10,7 +10,7 @@ const zerops = defineFastnodePreset(
   }
 );
 
-const zeropsStatic = defineFastnodePreset(
+const zeropsStatic = defineNitroPreset(
   {
     extends: "static",
     output: {

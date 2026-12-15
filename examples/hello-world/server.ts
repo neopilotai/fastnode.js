@@ -1,5 +1,5 @@
 export default {
   fetch(req: Request) {
-    return new Response("Fastnode Works!");
+    return new Response("Nitro Works!");
   },
 };

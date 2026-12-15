@@ -37,7 +37,7 @@ describe("dev error: parseFrame", () => {
     ["    at Array.map (<anonymous>)", { fn: "Array.map", file: undefined, type: "native" }],
     ["    at async Promise.all (index 0)", { fn: "Promise.all", file: undefined, type: "native" }],
     ["    at native", { file: undefined, type: "native" }],
-    ["    at handler (/app/node_modules/.fastnode/dev/index.mjs:1:2)", { type: "app" }],
+    ["    at handler (/app/node_modules/.nitro/dev/index.mjs:1:2)", { type: "app" }],
     [
       "    at x (/app/node_modules/.pnpm/h3@2.0.0/node_modules/h3/dist/h3.mjs:1:2)",
       { type: "module" },
@@ -121,7 +121,7 @@ describe("dev error: loadStackTrace", () => {
   ].join("\n");
 
   beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), "fastnode-dev-error-"));
+    dir = await mkdtemp(join(tmpdir(), "nitro-dev-error-"));
     await writeFile(join(dir, "src.ts"), source);
     for (const [name, sourcemap] of [
       ["file", true],
@@ -184,13 +184,22 @@ describe("dev error: loadStackTrace", () => {
     });
   }
 
-  it("maps frames to virtual module sources (with `#`)", async () => {
+  it.each([
+    ["relative", "../#nitro/virtual/app", () => join(dir, "#nitro/virtual/app")],
+    ["windows-drive", "C:\\app\\src.ts", () => "C:\\app\\src.ts"],
+    ["virtual-scheme", "virtual:#nitro/virtual/app", () => "virtual:#nitro/virtual/app"],
+    [
+      "https-scheme",
+      "https://cdn.example.com/src.ts?v=1",
+      () => "https://cdn.example.com/src.ts?v=1",
+    ],
+  ])("maps frames to virtual module sources (%s)", async (subdir, mapSource, expected) => {
     const { mkdir, readFile, copyFile } = await import("node:fs/promises");
-    await mkdir(join(dir, "virtual"), { recursive: true });
-    const bundle = join(dir, "virtual/out.mjs");
+    await mkdir(join(dir, subdir), { recursive: true });
+    const bundle = join(dir, `${subdir}/out.mjs`);
     await copyFile(join(dir, "file/out.mjs"), bundle);
     const map = JSON.parse(await readFile(join(dir, "file/out.mjs.map"), "utf8"));
-    map.sources = ["../#fastnode/virtual/app"];
+    map.sources = [mapSource];
     await writeFile(`${bundle}.map`, JSON.stringify(map));
     const { line, col } = await generatedPosition(bundle);
     const error = new TypeError("bad 1");
@@ -199,12 +208,8 @@ describe("dev error: loadStackTrace", () => {
     await loadStackTrace(error);
 
     const [frame] = getFrames(error);
-    expect(frame).toMatchObject({
-      file: join(dir, "#fastnode/virtual/app"),
-      line: 5,
-      col: 3,
-      source,
-    });
+    expect(frame).toMatchObject({ file: expected(), line: 5, col: 3, source });
+    expect(error.stack).toContain(`${expected()}:5:3`);
     const codeFrame = await getCodeFrame(frame!, { context: 0 });
     expect(codeFrame!.lines[0]).toContainEqual({ text: "throw", type: "kwd" });
   });

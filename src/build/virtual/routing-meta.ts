@@ -1,17 +1,20 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
-export default function routingMeta(fastnode: Fastnode) {
+export default function routingMeta(nitro: Nitro) {
   return {
-    id: "#fastnode/virtual/routing-meta",
+    id: "#nitro/virtual/routing-meta",
     template: () => {
-      const handlers = Object.values(fastnode.routing.routes.routes).flatMap((h) => h.data);
+      const handlers = [
+        ...Object.values(nitro.routing.routes.routes).flatMap((h) => h.data),
+        ...nitro.routing.webSocketRoutes.routes.map((h) => h.data),
+      ];
       const routeHandlers = uniqueBy(handlers, "_importHash");
 
       return /* js */ `
   ${routeHandlers
     .map((h) =>
       // Virtual handlers have no source to read the meta from
-      h.handler in fastnode.options.virtual
+      h.handler in nitro.options.virtual
         ? /* js */ `const ${h._importHash}Meta = undefined;`
         : /* js */ `import ${h._importHash}Meta from ${JSON.stringify(h.handler + "?meta")};`
     )
@@ -22,7 +25,7 @@ export const handlersMeta = [
       (h) =>
         /* js */ `{ route: ${JSON.stringify(h.route)}, method: ${JSON.stringify(
           h.method?.toLowerCase()
-        )}, meta: ${h._importHash}Meta }`
+        )},${h.ws ? " ws: true," : ""} meta: ${h._importHash}Meta }`
     )
     .join(",\n")}
   ];

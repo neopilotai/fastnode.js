@@ -1,4 +1,4 @@
-import { defineHandler } from "fastnode";
+import { defineHandler } from "nitro";
 // @ts-ignore
 import message from "virtual:build-plugin";
 // @ts-ignore

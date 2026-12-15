@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 const virtualId = "virtual:extensionless-probe";
 
@@ -15,7 +15,7 @@ export default defineConfig({
         return id === "\0" + virtualId ? `export const probe = "probe";` : undefined;
       },
     },
-    fastnode({
+    nitro({
       baseURL: "/subdir/",
       serverDir: "./",
       serveStatic: false,

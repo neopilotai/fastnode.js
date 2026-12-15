@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 
 async function tmpDir() {
-  const dir = await mkdtemp(join(tmpdir(), "fastnode-create-"));
+  const dir = await mkdtemp(join(tmpdir(), "nitro-create-"));
   temporaryDirs.push(dir);
   return dir;
 }
@@ -31,12 +31,12 @@ describe("createProject", () => {
       await createProject(dir, { template });
 
       expect(existsSync(join(dir, ".gitignore"))).toBe(true);
-      expect(existsSync(join(dir, "fastnode.config.ts"))).toBe(true);
+      expect(existsSync(join(dir, "nitro.config.ts"))).toBe(true);
       expect(existsSync(join(dir, "server/api/hello.ts"))).toBe(true);
 
       const projectPkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
       expect(projectPkg.name).toBe("my-app");
-      expect(projectPkg.dependencies.fastnode).toBe(`^${pkg.version}`);
+      expect(projectPkg.dependencies.nitro).toBe(`^${pkg.version}`);
     }
   );
 
@@ -50,14 +50,14 @@ describe("createProject", () => {
     const { overwritten } = await createProject(dir, { template: "rolldown", force: true });
     expect(overwritten).toEqual(["package.json"]);
     expect(JSON.parse(await readFile(join(dir, "package.json"), "utf8")).scripts.dev).toBe(
-      "fastnode dev"
+      "nitro dev"
     );
   });
 
   it("rejects an unknown template", async () => {
     const dir = await tmpDir();
     await expect(createProject(dir, { template: "nope" })).rejects.toThrow(
-      /Unknown template `nope`.*`vite`, `rolldown`, `runtime`/
+      /Unknown template `nope`.*`vite`, `rolldown`, `rspack`, `runtime`/
     );
   });
 

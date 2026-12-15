@@ -20,40 +20,40 @@ import type { UnwasmPluginOptions } from "unwasm/plugin";
 import type { RunnerName, RunnerReloadOptions } from "env-runner";
 import type {
   EventHandlerFormat,
-  FastnodeDevEventHandler,
-  FastnodeErrorHandler,
-  FastnodeEventHandler,
+  NitroDevEventHandler,
+  NitroErrorHandler,
+  NitroEventHandler,
 } from "./handler.ts";
-import type { FastnodeHooks } from "./hooks.ts";
-import type { FastnodeModuleInput } from "./module.ts";
-import type { Fastnode, FastnodeFrameworkInfo } from "./fastnode.ts";
-import type { FastnodeOpenAPIConfig } from "./openapi.ts";
-export type { FastnodeOpenAPIConfig } from "./openapi.ts";
-import type { FastnodePreset } from "./preset.ts";
-import type { FastnodeBuildPluginOption, OXCOptions, RolldownConfig } from "./build.ts";
+import type { NitroHooks } from "./hooks.ts";
+import type { NitroModuleInput } from "./module.ts";
+import type { Nitro, NitroFrameworkInfo } from "./nitro.ts";
+import type { NitroOpenAPIConfig } from "./openapi.ts";
+export type { NitroOpenAPIConfig } from "./openapi.ts";
+import type { NitroPreset } from "./preset.ts";
+import type {
+  BunConfig,
+  NitroBuildPluginOption,
+  OXCOptions,
+  RolldownConfig,
+  RspackConfig,
+} from "./build.ts";
 import type { CommonJSOptions } from "./_bundler.ts";
 import type { RollupConfig } from "./build.ts";
 import type { NormalizedRouteRules, RouteRuleConfig } from "./route-rules.ts";
 import type { JsonValue, OptionalDepType, SerializableOptions } from "./_utils.ts";
 
 /**
- * Fully resolved Fastnode options available on `fastnode.options`.
+ * Fully resolved Nitro options available on `nitro.options`.
  *
  * These are the normalized options after preset defaults and user config
- * have been merged. For the user-facing input type, see {@link FastnodeConfig}.
+ * have been merged. For the user-facing input type, see {@link NitroConfig}.
  *
- * @see https://fastnode.khulnasoft.com/config
+ * @see https://nitro.build/config
  */
-/**
- * Internal configuration properties populated during config resolution.
- * Not part of the user-facing {@link FastnodeConfig}.
- */
-export interface FastnodeInternalOptions {
-  /** The raw user config overrides passed to `loadOptions()`. */
-  _config: FastnodeConfig;
-  /** The resolved c12 config result (or watcher). */
-  _c12: ResolvedConfig<FastnodeConfig> | ConfigWatcher<FastnodeConfig>;
-  /** CLI-specific metadata (command name, …). */
+export interface NitroOptions extends PresetOptions {
+  // Internal
+  _config: NitroConfig;
+  _c12: ResolvedConfig<NitroConfig> | ConfigWatcher<NitroConfig>;
   _cli?: {
     command?: string;
   };
@@ -65,29 +65,26 @@ export interface FastnodeInternalOptions {
    * added with `extends` (local directories, config files, npm packages, or
    * remote sources). Presets and inline config overrides are not included.
    */
-  layers: FastnodeConfigLayer[];
-}
+  layers: NitroConfigLayer[];
 
-/**
- * General framework configuration: preset, compatibility date, logging level.
- */
-export interface FastnodeGeneralOptions {
+  // General
+
   /**
    * Opt-in date for deployment provider and runtime compatibility features.
    *
-   * Providers introduce new features that Fastnode presets can leverage, but
+   * Providers introduce new features that Nitro presets can leverage, but
    * some need to be explicitly opted into. Set to the latest tested date
    * in `YYYY-MM-DD` format.
    *
    * @default "latest"
-   * @see https://fastnode.khulnasoft.com/config/general#compatibilitydate
+   * @see https://nitro.build/config/general#compatibilitydate
    */
   compatibilityDate: CompatibilityDates;
 
   /**
-   * Enables debugging fastnode (build time) hooks in the console.
+   * Enables debugging nitro (build time) hooks in the console.
    *
-   * @see https://fastnode.khulnasoft.com/config/general#debug
+   * @see https://nitro.build/config/general#debug
    */
   debug: boolean;
 
@@ -96,10 +93,10 @@ export interface FastnodeGeneralOptions {
    *
    * Determines how the production bundle is built and optimized for a
    * specific hosting provider or runtime. Auto-detected in known
-   * environments when not set. Use the `FASTNODE_PRESET` environment
+   * environments when not set. Use the `NITRO_PRESET` environment
    * variable as an alternative.
    *
-   * @see https://fastnode.khulnasoft.com/config/general#preset
+   * @see https://nitro.build/config/general#preset
    */
   preset: PresetName;
 
@@ -111,7 +108,7 @@ export interface FastnodeGeneralOptions {
    *
    * Note: This does not enable prerendering on its own — configure `prerender` options separately.
    *
-   * @see https://fastnode.khulnasoft.com/config/general#static
+   * @see https://nitro.build/config/general#static
    */
   static: boolean;
 
@@ -120,7 +117,7 @@ export interface FastnodeGeneralOptions {
    *
    * Defaults to `3`, or `1` when a testing environment is detected.
    *
-   * @see https://fastnode.khulnasoft.com/config/general#loglevel
+   * @see https://nitro.build/config/general#loglevel
    * @see https://github.com/unjs/consola
    */
   logLevel: LogLevel;
@@ -129,40 +126,37 @@ export interface FastnodeGeneralOptions {
    * Server runtime configuration accessible via `useRuntimeConfig()`.
    *
    * Values can be overridden at runtime using environment variables with
-   * the `FASTNODE_` prefix. An alternative prefix can be configured via
-   * `runtimeConfig.fastnode.envPrefix` or `FASTNODE_ENV_PREFIX`.
+   * the `NITRO_` prefix. An alternative prefix can be configured via
+   * `runtimeConfig.nitro.envPrefix` or `NITRO_ENV_PREFIX`.
    *
-   * **Note:** The `fastnode` namespace is reserved for internal use.
+   * **Note:** The `nitro` namespace is reserved for internal use.
    *
    * @example
    * ```ts
    * runtimeConfig: {
-   *   apiSecret: "default-secret", // override with FASTNODE_API_SECRET
+   *   apiSecret: "default-secret", // override with NITRO_API_SECRET
    * }
    * ```
    *
-   * @see https://fastnode.khulnasoft.com/config/general#runtimeconfig
+   * @see https://nitro.build/config/general#runtimeconfig
    */
-  runtimeConfig: FastnodeRuntimeConfig;
-}
+  runtimeConfig: NitroRuntimeConfig;
 
-/**
- * Directory and output path configuration.
- */
-export interface FastnodeDirOptions {
+  // Dirs
+
   /**
    * Project workspace root directory.
    *
    * Auto-detected from the workspace (e.g. pnpm workspace) when not set.
    *
-   * @see https://fastnode.khulnasoft.com/config/directories#workspacedir
+   * @see https://nitro.build/config/directories#workspacedir
    */
   workspaceDir: string;
 
   /**
    * Project main root directory.
    *
-   * @see https://fastnode.khulnasoft.com/config/directories#rootdir
+   * @see https://nitro.build/config/directories#rootdir
    */
   rootDir: string;
 
@@ -174,7 +168,7 @@ export interface FastnodeDirOptions {
    * the root directory, or `"./server"` to use a `server/` subdirectory.
    *
    * @default false
-   * @see https://fastnode.khulnasoft.com/config/directories#serverdir
+   * @see https://nitro.build/config/directories#serverdir
    */
   serverDir: string | false;
 
@@ -182,7 +176,7 @@ export interface FastnodeDirOptions {
    * Additional directories to scan and auto-register files such as API
    * route handlers.
    *
-   * @see https://fastnode.khulnasoft.com/config/directories#scandirs
+   * @see https://nitro.build/config/directories#scandirs
    */
   scanDirs: string[];
 
@@ -190,7 +184,7 @@ export interface FastnodeDirOptions {
    * Directory name to scan for API route handlers.
    *
    * @default "api"
-   * @see https://fastnode.khulnasoft.com/config/directories#apidir
+   * @see https://nitro.build/config/directories#apidir
    */
   apiDir: string;
 
@@ -198,22 +192,22 @@ export interface FastnodeDirOptions {
    * Directory name to scan for route handlers.
    *
    * @default "routes"
-   * @see https://fastnode.khulnasoft.com/config/directories#routesdir
+   * @see https://nitro.build/config/directories#routesdir
    */
   routesDir: string;
 
   /**
-   * Fastnode's temporary working directory for build-related files.
+   * Nitro's temporary working directory for build-related files.
    *
-   * @default "node_modules/.fastnode"
-   * @see https://fastnode.khulnasoft.com/config/directories#builddir
+   * @default "node_modules/.nitro"
+   * @see https://nitro.build/config/directories#builddir
    */
   buildDir: string;
 
   /**
    * Output directories for the production bundle.
    *
-   * @see https://fastnode.khulnasoft.com/config/directories#output
+   * @see https://nitro.build/config/directories#output
    */
   output: {
     /** Production output root directory. */
@@ -236,18 +230,368 @@ export interface FastnodeDirOptions {
 
   /** @deprecated Migrate to `serverDir`. */
   srcDir: string;
-}
 
-/**
- * Development-mode configuration: dev server, watcher, proxy.
- */
-export interface FastnodeDevOptions {
+  // Features
+
+  /**
+   * KV storage mount configuration.
+   *
+   * Keys are mount-point paths; values specify the unstorage driver and
+   * its options.
+   *
+   * @see https://nitro.build/config/storage#kv
+   * @see https://nitro.build/docs/storage
+   */
+  kv: KVMounts;
+
+  /** @deprecated Migrate to `kv`. */
+  storage: KVMounts;
+
+  /** @deprecated Migrate to `kv` inside `$development` (and `$prerender`) config. */
+  devStorage: KVMounts;
+
+  /**
+   * Cache storage and global default options for cached functions, cached handlers
+   * and `cache` route rules.
+   *
+   * @see https://nitro.build/config/storage#cache
+   * @see https://nitro.build/docs/cache
+   */
+  cache: NitroCacheConfig;
+
+  /**
+   * Database connection configurations.
+   *
+   * Requires `experimental.database: true`.
+   *
+   * @see https://nitro.build/config/storage#database
+   * @see https://nitro.build/docs/database
+   */
+  database: DatabaseConnectionConfigs;
+
+  /**
+   * Database connection overrides for development mode.
+   *
+   * @see https://nitro.build/config/storage#devdatabase
+   * @see https://nitro.build/docs/database
+   */
+  devDatabase: DatabaseConnectionConfigs;
+
+  /**
+   * Server-side rendering entry configuration.
+   *
+   * Points to the main render handler (the file should export an event
+   * handler as default). Set to `false` to disable.
+   *
+   * @see https://nitro.build/config/features#renderer
+   * @see https://nitro.build/docs/renderer
+   */
+  renderer?: { handler?: string; static?: boolean; template?: string };
+
+  /**
+   * Routes that should be server-side rendered.
+   */
+  ssrRoutes: string[];
+
+  /**
+   * Include a static asset handler in the server bundle to serve public assets.
+   *
+   * - `true` or `"node"` — read assets from the filesystem using Node.js `fs`.
+   * - `"inline"` — base64-encode assets directly into the server bundle.
+   * - `false` — do not serve static assets from the server (rely on a CDN or reverse proxy).
+   *
+   * Most self-hosted presets (e.g. `node-server`, `bun`) enable this by default.
+   *
+   * @see https://nitro.build/config/assets#servestatic
+   */
+  serveStatic: boolean | "node" | "inline";
+
+  /**
+   * Disable the public output directory entirely.
+   *
+   * Skips preparing the `.output/public` directory, copying public
+   * assets, and prerendering routes.
+   *
+   * @see https://nitro.build/config/assets#nopublicdir
+   */
+  noPublicDir: boolean;
+  tracingChannel?: undefined | TracingChannelOptions;
+
+  /**
+   * Build manifest options.
+   */ manifest?: {
+    /** Custom deployment identifier included in the build manifest. */
+    deploymentId?: string;
+  };
+
+  /**
+   * Built-in feature flags.
+   *
+   * @see https://nitro.build/config/features#features
+   */
+  features: {
+    /**
+     * Enable runtime hooks for request and response.
+     *
+     * By default this feature will be enabled if there is at least one nitro plugin.
+     */
+    runtimeHooks?: boolean;
+
+    /**
+     * Enable WebSocket support.
+     */
+    websocket?: boolean;
+
+    /**
+     * Replace the global `Response` with srvx `FastResponse`, so that
+     * `new Response()` skips the native Response overhead in Node.js.
+     *
+     * Enabled by default when `node` is `true`.
+     */
+    fastResponse?: boolean;
+  };
+
+  /**
+   * Native wasm compatibility/bundling support configuration.
+   *
+   * Set to `false` to disable.
+   *
+   * @see https://nitro.build/config/features#wasm
+   * @see https://github.com/unjs/unwasm
+   */
+  wasm?: false | UnwasmPluginOptions;
+
+  /**
+   * OpenAPI specification generation and UI configuration.
+   *
+   * @see https://nitro.build/config/features#openapi
+   * @see https://nitro.build/docs/openapi
+   */
+  openAPI?: NitroOpenAPIConfig;
+
+  /**
+   * Experimental feature flags.
+   *
+   * These features are not yet stable and may change in future releases.
+   *
+   * @see https://nitro.build/config/features#experimental
+   */
+  experimental: {
+    /**
+     * Enable experimental OpenAPI support
+     *
+     * @see https://nitro.build/docs/openapi
+     */
+    openAPI?: boolean;
+    /**
+     * See https://github.com/microsoft/TypeScript/pull/51669
+     */
+    typescriptBundlerResolution?: boolean;
+    /**
+     * Enable native async context support for useRequest()
+     */
+    asyncContext?: boolean;
+    /**
+     * Set to `false` to disable sourcemap minification in production builds.
+     *
+     * Sourcemap minification is enabled by default when `sourcemap` is on.
+     */
+    sourcemapMinify?: false;
+    /**
+     * Set to `false` to disable entries-aware library chunks (Rolldown and Vite builders).
+     *
+     * By default, each `node_modules` package chunk is split by the entries (main entry and lazy
+     * route handlers) that use it, so startup does not load code that only lazy routes need.
+     * Disabling it produces fewer, larger library chunks.
+     */
+    entriesAwareLibChunks?: false;
+    /**
+     * Allow env expansion in runtime config
+     *
+     * @see https://github.com/nitrojs/nitro/pull/2043
+     */
+    envExpansion?: boolean;
+    /**
+     * Enable WebSocket upgrade support
+     *
+     * @deprecated Use `features.websocket` instead.
+     */
+    websocket?: boolean;
+    /**
+     * Enable experimental Database support
+     *
+     * @see https://nitro.build/docs/database
+     */
+    database?: boolean;
+    /**
+     * Enable experimental Tasks support
+     *
+     * @see https://nitro.build/docs/tasks
+     */
+    tasks?: boolean;
+
+    /**
+     * Log Nitro tracing-channel spans to the console.
+     *
+     * Enables a built-in, dependency-free telemetry sink that `console.log`s
+     * each completed span (h3, srvx, unstorage, db0, …). Requires `tracingChannel`
+     * to be enabled.
+     */
+    tracingLogger?: boolean;
+  };
+
+  /**
+   * Server-side asset directories bundled at build time.
+   *
+   * @see https://nitro.build/config/assets#serverassets
+   * @see https://nitro.build/docs/assets#server-assets
+   */
+  serverAssets: ServerAssetDir[];
+
+  /**
+   * Public asset directories served in development and bundled in production.
+   *
+   * A `public/` directory is added by default when detected.
+   *
+   * @see https://nitro.build/config/assets#publicassets
+   * @see https://nitro.build/docs/assets
+   */
+  publicAssets: PublicAssetDir[];
+
+  /**
+   * Nitro modules to extend behavior during initialization.
+   *
+   * Accepts module path strings, {@link NitroModule} objects, or bare setup functions.
+   *
+   * @see https://nitro.build/config/features#modules
+   */
+  modules?: NitroModuleInput[];
+
+  /**
+   * Paths to Nitro runtime plugins.
+   *
+   * Plugins in the `plugins/` directory are auto-registered.
+   *
+   * @see https://nitro.build/config/features#plugins
+   * @see https://nitro.build/docs/plugins
+   */
+  plugins: string[];
+
+  /**
+   * Task definitions.
+   *
+   * Each key is a task name with a `handler` path and optional `description`.
+   *
+   * @example
+   * ```ts
+   * tasks: {
+   *   "db:migrate": {
+   *     handler: "./tasks/db-migrate",
+   *     description: "Run database migrations",
+   *   },
+   * }
+   * ```
+   *
+   * @see https://nitro.build/config/features#tasks
+   * @see https://nitro.build/docs/tasks
+   */
+  tasks: { [name: string]: { handler?: string; description?: string } };
+
+  /**
+   * Map of cron expressions to task name(s).
+   *
+   * @example
+   * ```ts
+   * scheduledTasks: {
+   *   "0 * * * *": "cleanup:temp",
+   *   "*​/5 * * * *": ["health:check", "metrics:collect"],
+   * }
+   * ```
+   *
+   * @see https://nitro.build/config/features#scheduledtasks
+   * @see https://nitro.build/docs/tasks
+   */
+  scheduledTasks: { [cron: string]: string | string[] };
+
+  /**
+   * Scheduler options for `scheduledTasks`.
+   *
+   * @see https://nitro.build/config/features#scheduler
+   */
+  scheduler: {
+    /**
+     * Run `scheduledTasks` in-process with the built-in cron runner, in presets that use it
+     * (`dev`, `node_*`, `bun` and `deno_server`).
+     *
+     * Set to `false` when something else invokes the scheduled tasks, such as a system cron.
+     * The tasks stay registered, so `runCronTasks()` and the `/_nitro/tasks` dev route keep
+     * working. Platform schedules (Cloudflare Cron Triggers, Vercel Cron Jobs) are not affected.
+     *
+     * @default true
+     */
+    runner?: boolean;
+  };
+
+  /**
+   * Virtual module definitions.
+   *
+   * A map from dynamic virtual import names to their contents or an async
+   * function that returns them.
+   *
+   * @see https://nitro.build/config/features#virtual
+   */
+  virtual: Record<string, string | (() => string | Promise<string>)>;
+
+  /**
+   * Pre-compress public assets and prerendered routes.
+   *
+   * Generates gzip and brotli (and zstd when available)
+   * variants of compressible assets larger than 1024 bytes. Pass an
+   * object to selectively enable/disable each encoding and to set the
+   * brotli quality.
+   *
+   * @see https://nitro.build/config/assets#compresspublicassets
+   */
+  compressPublicAssets: boolean | CompressOptions;
+
+  /**
+   * Keep file modification times in the bundled public and server asset metadata.
+   *
+   * Set to `false` to leave them out, so the asset metadata stays the same between builds of the same source.
+   * The `serveStatic` handler then sends public assets without `Last-Modified` and revalidates them by `ETag`.
+   *
+   * Set to a `Date` to use it as the modification time of all assets instead.
+   *
+   * @see https://nitro.build/config/assets#assetsmtime
+   */
+  assetsMtime: boolean | Date;
+
+  /**
+   * Glob patterns to ignore when scanning directories.
+   *
+   * @see https://nitro.build/config/directories#ignore
+   */
+  ignore: string[];
+
+  /**
+   * Additional dotted suffixes to keep as part of scanned file names (e.g. `"prompt"` for
+   * `routes/system.prompt.ts` → `/system.prompt`).
+   *
+   * Nitro reserves trailing lowercase suffixes in scanned file names. Known file extensions
+   * (e.g. `.json`, `.md`, `.xml`) are always kept.
+   *
+   * @see https://nitro.build/config/directories#scansuffixes
+   */
+  scanSuffixes: string[];
+
+  // Dev
+
   /**
    * Whether the current build targets development mode.
    *
    * Defaults to `true` during development and `false` for production.
    *
-   * @see https://fastnode.khulnasoft.com/config/advanced#dev
+   * @see https://nitro.build/config/advanced#dev
    */
   dev: boolean;
 
@@ -256,17 +600,17 @@ export interface FastnodeDevOptions {
    *
    * Defaults to `"development"` in development and `"production"` otherwise. A custom
    * name (for example `"staging"`) can be set with the `--envName` CLI flag or the
-   * `c12.envName` load option of `createFastnode()`. Available in server code as
+   * `c12.envName` load option of `createNitro()`. Available in server code as
    * `import.meta.envName`.
    *
-   * @see https://fastnode.khulnasoft.com/docs/configuration#environment-specific-config
+   * @see https://nitro.build/docs/configuration#environment-specific-config
    */
   envName: string;
 
   /**
    * Development server options.
    *
-   * @see https://fastnode.khulnasoft.com/config/dev#devserver
+   * @see https://nitro.build/config/dev#devserver
    */
   devServer: {
     /** Port number for the dev server. */
@@ -299,7 +643,7 @@ export interface FastnodeDevOptions {
   /**
    * File watcher options for development mode.
    *
-   * @see https://fastnode.khulnasoft.com/config/dev#watchoptions
+   * @see https://nitro.build/config/dev#watchoptions
    * @see https://github.com/paulmillr/chokidar
    */
   watchOptions: ChokidarOptions;
@@ -317,20 +661,17 @@ export interface FastnodeDevOptions {
    * }
    * ```
    *
-   * @see https://fastnode.khulnasoft.com/config/dev#devproxy
+   * @see https://nitro.build/config/dev#devproxy
    * @see https://github.com/unjs/httpxy
    */
   devProxy: Record<string, string | ProxyServerOptions>;
-}
 
-/**
- * Build logging configuration.
- */
-export interface FastnodeLoggingOptions {
+  // Logging
+
   /**
    * Build logging behavior.
    *
-   * @see https://fastnode.khulnasoft.com/config/general#logging
+   * @see https://nitro.build/config/general#logging
    */
   logging: {
     /** Report compressed bundle sizes after build. */
@@ -338,424 +679,16 @@ export interface FastnodeLoggingOptions {
     /** Show the build success message. */
     buildSuccess?: boolean;
   };
-}
 
-/**
- * Advanced configuration: TypeScript, hooks, commands, framework metadata.
- */
-export interface FastnodeAdvancedOptions {
-  /**
-   * TypeScript configuration options.
-   *
-   * @see https://fastnode.khulnasoft.com/config/advanced#typescript
-   */
-  typescript: {
-    /**
-     * TypeScript config used by the bundler (JSX options and path aliases).
-     *
-     * Defaults to the resolved `tsconfig.json` of the project root.
-     */
-    tsConfig?: Partial<TSConfig>;
+  // Routing
 
-    /**
-     * Resolve path aliases (`compilerOptions.paths`) of `tsConfig` for the server sources.
-     *
-     * @default true
-     */
-    tsconfigPaths?: boolean;
-  };
-
-  /**
-   * Fastnode lifecycle hooks.
-   *
-   * @see https://fastnode.khulnasoft.com/config/advanced#hooks
-   * @see https://fastnode.khulnasoft.com/docs/lifecycle
-   * @see https://github.com/unjs/hookable
-   */
-  hooks: NestedHooks<FastnodeHooks>;
-
-  /**
-   * Preview and deploy command hints (usually filled by deployment presets).
-   *
-   * @see https://fastnode.khulnasoft.com/config/advanced#commands
-   */
-  commands: {
-    /** Command to preview the production build locally. */
-    preview?: string;
-    /**
-     * Command to deploy the production build.
-     *
-     * Can be a shell command (`./` paths are resolved relative to the output directory)
-     * or a function (used by presets that deploy programmatically).
-     */
-    deploy?: string | ((fastnode: Fastnode, opts: DeployOptions) => void | Promise<void>);
-  };
-
-  /**
-   * Metadata about the higher-level framework using Fastnode (e.g. Nuxt).
-   *
-   * Used by presets and included in build info output.
-   *
-   * @see https://fastnode.khulnasoft.com/config/advanced#framework
-   */
-  framework: FastnodeFrameworkInfo;
-}
-
-/**
- * Feature flag and optional subsystem configuration: KV, cache, database,
- * renderer, assets, plugins, modules, tasks, virtual modules, prerendering.
- */
-export interface FastnodeFeatureOptions {
-  /**
-   * KV storage mount configuration.
-   *
-   * Keys are mount-point paths; values specify the unstorage driver and
-   * its options.
-   *
-   * @see https://fastnode.khulnasoft.com/config/storage#kv
-   * @see https://fastnode.khulnasoft.com/docs/storage
-   */
-  kv: KVMounts;
-
-  /** @deprecated Migrate to `kv`. */
-  storage: KVMounts;
-
-  /** @deprecated Migrate to `kv` inside `$development` (and `$prerender`) config. */
-  devStorage: KVMounts;
-
-  /**
-   * Cache storage and global default options for cached functions, cached handlers
-   * and `cache` route rules.
-   *
-   * @see https://fastnode.khulnasoft.com/config/storage#cache
-   * @see https://fastnode.khulnasoft.com/docs/cache
-   */
-  cache: FastnodeCacheConfig;
-
-  /**
-   * Database connection configurations.
-   *
-   * Requires `experimental.database: true`.
-   *
-   * @see https://fastnode.khulnasoft.com/config/storage#database
-   * @see https://fastnode.khulnasoft.com/docs/database
-   */
-  database: DatabaseConnectionConfigs;
-
-  /**
-   * Database connection overrides for development mode.
-   *
-   * @see https://fastnode.khulnasoft.com/config/storage#devdatabase
-   * @see https://fastnode.khulnasoft.com/docs/database
-   */
-  devDatabase: DatabaseConnectionConfigs;
-
-  /**
-   * Server-side rendering entry configuration.
-   *
-   * Points to the main render handler (the file should export an event
-   * handler as default). Set to `false` to disable.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#renderer
-   * @see https://fastnode.khulnasoft.com/docs/renderer
-   */
-  renderer?: { handler?: string; static?: boolean; template?: string };
-
-  /**
-   * Routes that should be server-side rendered.
-   */
-  ssrRoutes: string[];
-
-  /**
-   * Include a static asset handler in the server bundle to serve public assets.
-   *
-   * - `true` or `"node"` — read assets from the filesystem using Node.js `fs`.
-   * - `"inline"` — base64-encode assets directly into the server bundle.
-   * - `false` — do not serve static assets from the server (rely on a CDN or reverse proxy).
-   *
-   * Most self-hosted presets (e.g. `node-server`, `bun`) enable this by default.
-   *
-   * @see https://fastnode.khulnasoft.com/config/assets#servestatic
-   */
-  serveStatic: boolean | "node" | "inline";
-
-  /**
-   * Disable the public output directory entirely.
-   *
-   * Skips preparing the `.output/public` directory, copying public
-   * assets, and prerendering routes.
-   *
-   * @see https://fastnode.khulnasoft.com/config/assets#nopublicdir
-   */
-  noPublicDir: boolean;
-  tracingChannel?: undefined | TracingChannelOptions;
-
-  /**
-   * Build manifest options.
-   */ manifest?: {
-    /** Custom deployment identifier included in the build manifest. */
-    deploymentId?: string;
-  };
-
-  /**
-   * Built-in feature flags.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#features
-   */
-  features: {
-    /**
-     * Enable runtime hooks for request and response.
-     *
-     * By default this feature will be enabled if there is at least one fastnode plugin.
-     */
-    runtimeHooks?: boolean;
-
-    /**
-     * Enable WebSocket support.
-     */
-    websocket?: boolean;
-
-    /**
-     * Replace the global `Response` with srvx `FastResponse`, so that
-     * `new Response()` skips the native Response overhead in Node.js.
-     *
-     * Enabled by default when `node` is `true`.
-     */
-    fastResponse?: boolean;
-  };
-
-  /**
-   * Native wasm compatibility/bundling support configuration.
-   *
-   * Set to `false` to disable.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#wasm
-   * @see https://github.com/unjs/unwasm
-   */
-  wasm?: false | UnwasmPluginOptions;
-
-  /**
-   * OpenAPI specification generation and UI configuration.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#openapi
-   * @see https://fastnode.khulnasoft.com/docs/openapi
-   */
-  openAPI?: FastnodeOpenAPIConfig;
-
-  /**
-   * Experimental feature flags.
-   *
-   * These features are not yet stable and may change in future releases.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#experimental
-   */
-  experimental: {
-    /**
-     * Enable experimental OpenAPI support
-     *
-     * @see https://fastnode.khulnasoft.com/docs/openapi
-     */
-    openAPI?: boolean;
-    /**
-     * See https://github.com/microsoft/TypeScript/pull/51669
-     */
-    typescriptBundlerResolution?: boolean;
-    /**
-     * Enable native async context support for useRequest()
-     */
-    asyncContext?: boolean;
-    /**
-     * Set to `false` to disable sourcemap minification in production builds.
-     *
-     * Sourcemap minification is enabled by default when `sourcemap` is on.
-     */
-    sourcemapMinify?: false;
-    /**
-     * Set to `false` to disable entries-aware library chunks (Rolldown and Vite builders).
-     *
-     * By default, each `node_modules` package chunk is split by the entries (main entry and lazy
-     * route handlers) that use it, so startup does not load code that only lazy routes need.
-     * Disabling it produces fewer, larger library chunks.
-     */
-    entriesAwareLibChunks?: false;
-    /**
-     * Allow env expansion in runtime config
-     *
-     * @see https://github.com/khulnasoft/fastnode/pull/2043
-     */
-    envExpansion?: boolean;
-    /**
-     * Enable WebSocket upgrade support
-     *
-     * @deprecated Use `features.websocket` instead.
-     */
-    websocket?: boolean;
-    /**
-     * Enable experimental Database support
-     *
-     * @see https://fastnode.khulnasoft.com/docs/database
-     */
-    database?: boolean;
-    /**
-     * Enable experimental Tasks support
-     *
-     * @see https://fastnode.khulnasoft.com/docs/tasks
-     */
-    tasks?: boolean;
-
-    /**
-     * Log Fastnode tracing-channel spans to the console.
-     *
-     * Enables a built-in, dependency-free telemetry sink that `console.log`s
-     * each completed span (h3, srvx, unstorage, db0, …). Requires `tracingChannel`
-     * to be enabled.
-     */
-    tracingLogger?: boolean;
-  };
-
-  /**
-   * Server-side asset directories bundled at build time.
-   *
-   * @see https://fastnode.khulnasoft.com/config/assets#serverassets
-   * @see https://fastnode.khulnasoft.com/docs/assets#server-assets
-   */
-  serverAssets: ServerAssetDir[];
-
-  /**
-   * Public asset directories served in development and bundled in production.
-   *
-   * A `public/` directory is added by default when detected.
-   *
-   * @see https://fastnode.khulnasoft.com/config/assets#publicassets
-   * @see https://fastnode.khulnasoft.com/docs/assets
-   */
-  publicAssets: PublicAssetDir[];
-
-  /**
-   * Fastnode modules to extend behavior during initialization.
-   *
-   * Accepts module path strings, {@link FastnodeModule} objects, or bare setup functions.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#modules
-   */
-  modules?: FastnodeModuleInput[];
-
-  /**
-   * Paths to Fastnode runtime plugins.
-   *
-   * Plugins in the `plugins/` directory are auto-registered.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#plugins
-   * @see https://fastnode.khulnasoft.com/docs/plugins
-   */
-  plugins: string[];
-
-  /**
-   * Task definitions.
-   *
-   * Each key is a task name with a `handler` path and optional `description`.
-   *
-   * @example
-   * ```ts
-   * tasks: {
-   *   "db:migrate": {
-   *     handler: "./tasks/db-migrate",
-   *     description: "Run database migrations",
-   *   },
-   * }
-   * ```
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#tasks
-   * @see https://fastnode.khulnasoft.com/docs/tasks
-   */
-  tasks: { [name: string]: { handler?: string; description?: string } };
-
-  /**
-   * Map of cron expressions to task name(s).
-   *
-   * @example
-   * ```ts
-   * scheduledTasks: {
-   *   "0 * * * *": "cleanup:temp",
-   *   "*​/5 * * * *": ["health:check", "metrics:collect"],
-   * }
-   * ```
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#scheduledtasks
-   * @see https://fastnode.khulnasoft.com/docs/tasks
-   */
-  scheduledTasks: { [cron: string]: string | string[] };
-
-  /**
-   * Scheduler options for `scheduledTasks`.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#scheduler
-   */
-  scheduler: {
-    /**
-     * Run `scheduledTasks` in-process with the built-in cron runner, in presets that use it
-     * (`dev`, `node_*`, `bun` and `deno_server`).
-     *
-     * Set to `false` when something else invokes the scheduled tasks, such as a system cron.
-     * The tasks stay registered, so `runCronTasks()` and the `/_fastnode/tasks` dev route keep
-     * working. Platform schedules (Cloudflare Cron Triggers, Vercel Cron Jobs) are not affected.
-     *
-     * @default true
-     */
-    runner?: boolean;
-  };
-
-  /**
-   * Virtual module definitions.
-   *
-   * A map from dynamic virtual import names to their contents or an async
-   * function that returns them.
-   *
-   * @see https://fastnode.khulnasoft.com/config/features#virtual
-   */
-  virtual: Record<string, string | (() => string | Promise<string>)>;
-
-  /**
-   * Pre-compress public assets and prerendered routes.
-   *
-   * Generates gzip and brotli (and zstd when available)
-   * variants of compressible assets larger than 1024 bytes. Pass an
-   * object to selectively enable/disable each encoding.
-   *
-   * @see https://fastnode.khulnasoft.com/config/assets#compresspublicassets
-   */
-  compressPublicAssets: boolean | CompressOptions;
-
-  /**
-   * Glob patterns to ignore when scanning directories.
-   *
-   * @see https://fastnode.khulnasoft.com/config/directories#ignore
-   */
-  ignore: string[];
-
-  /**
-   * Additional dotted suffixes to keep as part of scanned file names (e.g. `"prompt"` for
-   * `routes/system.prompt.ts` → `/system.prompt`).
-   *
-   * Fastnode reserves trailing lowercase suffixes in scanned file names. Known file extensions
-   * (e.g. `.json`, `.md`, `.xml`) are always kept.
-   *
-   * @see https://fastnode.khulnasoft.com/config/directories#scansuffixes
-   */
-  scanSuffixes: string[];
-}
-
-/**
- * Routing configuration: base URL, API routes, handlers, route rules, prerendering.
- */
-export interface FastnodeRoutingOptions {
   /**
    * Server's main base URL prefix.
    *
-   * Can also be set via the `FASTNODE_APP_BASE_URL` environment variable.
+   * Can also be set via the `NITRO_APP_BASE_URL` environment variable.
    *
    * @default "/"
-   * @see https://fastnode.khulnasoft.com/config/routing#baseurl
+   * @see https://nitro.build/config/routing#baseurl
    */
   baseURL: string;
 
@@ -763,7 +696,7 @@ export interface FastnodeRoutingOptions {
    * Base URL prefix for API routes.
    *
    * @default "/api"
-   * @see https://fastnode.khulnasoft.com/config/routing#apibaseurl
+   * @see https://nitro.build/config/routing#apibaseurl
    */
   apiBaseURL: string;
 
@@ -772,7 +705,7 @@ export interface FastnodeRoutingOptions {
    *
    * Set to `false` to disable the default server entry.
    *
-   * @see https://fastnode.khulnasoft.com/docs/server-entry
+   * @see https://nitro.build/docs/server-entry
    */
   serverEntry: false | { handler: string; format?: EventHandlerFormat };
 
@@ -780,21 +713,21 @@ export interface FastnodeRoutingOptions {
    * Server handler registrations.
    *
    * Handlers in `routes/`, `api/`, and `middleware/` directories are
-   * auto-registered when {@link FastnodeOptions.serverDir | serverDir} is set.
+   * auto-registered when {@link NitroOptions.serverDir | serverDir} is set.
    *
-   * @see https://fastnode.khulnasoft.com/config/routing#handlers
-   * @see https://fastnode.khulnasoft.com/docs/routing
+   * @see https://nitro.build/config/routing#handlers
+   * @see https://nitro.build/docs/routing
    */
-  handlers: FastnodeEventHandler[];
+  handlers: NitroEventHandler[];
 
   /**
    * Development-only event handlers with inline handler functions.
    *
    * Not included in production builds.
    *
-   * @see https://fastnode.khulnasoft.com/config/routing#devhandlers
+   * @see https://nitro.build/config/routing#devhandlers
    */
-  devHandlers: FastnodeDevEventHandler[];
+  devHandlers: NitroDevEventHandler[];
 
   /**
    * Route rules applied to matching request paths.
@@ -803,8 +736,8 @@ export interface FastnodeRoutingOptions {
    * Rules are matched using rou3 patterns and deep-merged when multiple
    * patterns match.
    *
-   * @see https://fastnode.khulnasoft.com/config/routing#routerules
-   * @see https://fastnode.khulnasoft.com/docs/routing#route-rules
+   * @see https://nitro.build/config/routing#routerules
+   * @see https://nitro.build/docs/routing#route-rules
    */
   routeRules: { [path: string]: NormalizedRouteRules };
 
@@ -813,9 +746,9 @@ export interface FastnodeRoutingOptions {
    *
    * A map from route pattern to handler path or handler options.
    *
-   * @see https://fastnode.khulnasoft.com/config/routing#routes
+   * @see https://nitro.build/config/routing#routes
    */
-  routes: Record<string, string | Omit<FastnodeEventHandler, "route" | "middleware">>;
+  routes: Record<string, string | Omit<NitroEventHandler, "route" | "middleware">>;
 
   /**
    * Path(s) to custom runtime error handler(s).
@@ -823,16 +756,16 @@ export interface FastnodeRoutingOptions {
    * Custom handlers run before the built-in error handler, which is
    * always added as a fallback.
    *
-   * @see https://fastnode.khulnasoft.com/config/routing#errorhandler
+   * @see https://nitro.build/config/routing#errorhandler
    */
   errorHandler: string | string[];
 
   /**
    * Custom error handler function for development mode.
    *
-   * @see https://fastnode.khulnasoft.com/config/advanced#deverrorhandler
+   * @see https://nitro.build/config/advanced#deverrorhandler
    */
-  devErrorHandler: FastnodeErrorHandler;
+  devErrorHandler: NitroErrorHandler;
 
   /**
    * Prerendering options.
@@ -840,7 +773,7 @@ export interface FastnodeRoutingOptions {
    * Routes specified here are fetched during the build and copied to
    * `.output/public` as static assets.
    *
-   * @see https://fastnode.khulnasoft.com/config/routing#prerender
+   * @see https://nitro.build/config/routing#prerender
    */
   prerender: {
     /**
@@ -870,44 +803,55 @@ export interface FastnodeRoutingOptions {
     /** Explicit list of routes to prerender. */
     routes?: string[];
   };
-}
 
-/**
- * Build configuration: bundler, Vite, Rollup/Rolldown, aliases, polyfills, tracing.
- */
-export interface FastnodeBuildOptions {
+  // Build
+
   /**
    * Bundler to use for production builds.
    *
    * Auto-detected when not set: `"vite"` if a `vite.config` with the
-   * `fastnode()` plugin is found, otherwise `"rolldown"` (installed on demand). In development,
+   * `nitro()` plugin is found, otherwise `"rolldown"` (installed on demand). In development,
    * `false` is used when `rolldown` is not installed.
-   * Use the `FASTNODE_BUILDER` environment variable as an alternative.
+   * Use the `NITRO_BUILDER` environment variable as an alternative.
    *
    * Set to `false` to run the server sources without bundling (experimental, `dev` and
    * `preview` only).
    *
-   * @see https://fastnode.khulnasoft.com/config/build#builder
+   * `"rspack"` bundles the server with [Rspack](https://rspack.rs) (experimental).
+   * Set to `"bun"` (experimental) to bundle with `Bun.build`. It requires running Nitro with Bun.
+   *
+   * @see https://nitro.build/config/build#builder
    */
-  builder?: "rollup" | "rolldown" | "vite" | false;
+  builder?: "rollup" | "rolldown" | "rspack" | "vite" | "bun" | false;
 
   /**
-   * Options for the `vite` builder and the `fastnode/vite` plugin.
+   * Services of the app: server entries exporting a `fetch` handler, built by the builder
+   * integration (e.g. `nitro/vite`) and fetched with `fetchService()` from `nitro/services`.
+   *
+   * An `ssr` service is detected from an `entry-server` file in `app/`, `src/` or the root
+   * directory, and server environments with an entry are registered automatically.
+   *
+   * @see https://nitro.build/config/build#services
+   */
+  services: Record<string, NitroServiceConfig>;
+
+  /**
+   * Options for the `vite` builder and the `nitro/vite` plugin.
    */
   vite?: {
     /**
      * The `vite` package to use, as a path or `file://` URL to its directory or entry
      * (e.g. `import.meta.resolve("vite")`).
      *
-     * By default, the `fastnode/vite` plugin uses the running `vite` and the `vite` builder
+     * By default, the `nitro/vite` plugin uses the running `vite` and the `vite` builder
      * resolves it from the project root.
      */
     path?: string;
 
     /**
-     * Additional Vite environments to register as fetchable services.
+     * Alias of the top-level `services` option (which takes precedence).
      *
-     * Server environments with an entry (e.g. `ssr`) are registered automatically.
+     * @deprecated Use the top-level `services` option.
      */
     services?: Record<string, ViteServiceConfig>;
 
@@ -930,45 +874,59 @@ export interface FastnodeBuildOptions {
   };
 
   /**
-   * Options for the optional dependencies Fastnode installs on demand (such as `vite`, `rolldown`,
+   * Options for the optional dependencies Nitro installs on demand (such as `vite`, `rolldown`,
    * `unstorage` or `db0`).
    *
-   * @see https://fastnode.khulnasoft.com/config/build#deps
+   * @see https://nitro.build/config/build#deps
    */
-  deps?: FastnodeDepsOptions;
+  deps?: NitroDepsOptions;
 
   /**
-   * Build plugins, applied with every builder (`rollup`, `rolldown`, `vite` and `false`).
+   * Build plugins, applied with every builder (`rollup`, `rolldown`, `rspack`, `vite`, `bun` and `false`).
    *
    * Plugins use the Rollup plugin interface. Only the `resolveId`, `load` and `transform` hooks
    * are supported by all builders; with `builder: false`, plugins run in
    * [env-runner](https://github.com/unjs/env-runner), which supports only these.
    *
-   * Plugins with `enforce: "pre"` are placed before Fastnode's own plugins, the others after them
+   * Plugins with `enforce: "pre"` are placed before Nitro's own plugins, the others after them
    * (a hook's own `order` takes precedence).
    *
-   * @see https://fastnode.khulnasoft.com/config/build#buildplugins
+   * @see https://nitro.build/config/build#buildplugins
    */
-  buildPlugins: FastnodeBuildPluginOption[];
+  buildPlugins: NitroBuildPluginOption[];
 
   /**
    * Additional Rollup configuration.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#rollupconfig
+   * @see https://nitro.build/config/build#rollupconfig
    */
   rollupConfig?: RollupConfig;
 
   /**
    * Additional Rolldown configuration.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#rolldownconfig
+   * @see https://nitro.build/config/build#rolldownconfig
    */
   rolldownConfig?: RolldownConfig;
 
   /**
+   * Additional Rspack configuration (experimental `rspack` builder).
+   *
+   * @see https://nitro.build/config/build#rspackconfig
+   */
+  rspackConfig?: RspackConfig;
+
+  /**
+   * Additional `Bun.build` options for the `bun` builder.
+   *
+   * @see https://nitro.build/config/build#bunconfig
+   */
+  bunConfig?: BunConfig;
+
+  /**
    * Bundler entry point path.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#entry
+   * @see https://nitro.build/config/build#entry
    */
   entry: string;
 
@@ -986,7 +944,7 @@ export interface FastnodeBuildOptions {
    * }
    * ```
    *
-   * @see https://fastnode.khulnasoft.com/config/build#alias
+   * @see https://nitro.build/config/build#alias
    */
   alias: Record<string, string>;
 
@@ -1004,7 +962,7 @@ export interface FastnodeBuildOptions {
    * }
    * ```
    *
-   * @see https://fastnode.khulnasoft.com/config/build#inject
+   * @see https://nitro.build/config/build#inject
    */
   inject: Record<string, string | [id: string, exportName: string] | false>;
 
@@ -1013,7 +971,7 @@ export interface FastnodeBuildOptions {
    *
    * Prefix an entry with `!` to remove a default polyfill.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#polyfills
+   * @see https://nitro.build/config/build#polyfills
    */
   polyfills: string[];
 
@@ -1027,14 +985,14 @@ export interface FastnodeBuildOptions {
    *
    * Prefix an entry with `!` to remove a default (e.g. one added by a preset).
    *
-   * @see https://fastnode.khulnasoft.com/config/build#builtinmodules
+   * @see https://nitro.build/config/build#builtinmodules
    */
   builtinModules: string[];
 
   /**
    * Minify the production bundle.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#minify
+   * @see https://nitro.build/config/build#minify
    */
   minify: boolean;
 
@@ -1044,14 +1002,14 @@ export interface FastnodeBuildOptions {
    * When `false`, each route handler becomes a separate chunk loaded
    * on-demand. Some presets enable this by default.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#inlinedynamicimports
+   * @see https://nitro.build/config/build#inlinedynamicimports
    */
   inlineDynamicImports: boolean;
 
   /**
    * Enable source map generation.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#sourcemap
+   * @see https://nitro.build/config/build#sourcemap
    */
   sourcemap: boolean;
 
@@ -1061,39 +1019,39 @@ export interface FastnodeBuildOptions {
    * When `true` (default), the bundler targets the `node` platform, prefers
    * Node.js built-in modules, and enables dependency externalization.
    *
-   * When `false`, Fastnode adds default `alias`, `inject` and `polyfills`
+   * When `false`, Nitro adds default `alias`, `inject` and `polyfills`
    * entries that polyfill Node.js globals and built-ins for non-Node
    * runtimes (workers, edge, Deno).
    *
-   * @see https://fastnode.khulnasoft.com/config/build#node
+   * @see https://nitro.build/config/build#node
    */
   node: boolean;
 
   /**
    * OXC options for Rolldown builds (minification and transforms).
    *
-   * @see https://fastnode.khulnasoft.com/config/build#oxc
+   * @see https://nitro.build/config/build#oxc
    */
   oxc?: OXCOptions;
 
   /**
    * Build-time string replacements.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#replace
+   * @see https://nitro.build/config/build#replace
    */
   replace: Record<string, string | ((id: string) => string)>;
 
   /**
    * Additional configuration for the Rollup CommonJS plugin.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#commonjs
+   * @see https://nitro.build/config/build#commonjs
    */
   commonJS?: CommonJSOptions;
 
   /**
    * Custom export conditions for module resolution.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#exportconditions
+   * @see https://nitro.build/config/build#exportconditions
    */
   exportConditions?: string[];
 
@@ -1103,7 +1061,7 @@ export interface FastnodeBuildOptions {
    * Set to `true` to bundle all dependencies, or pass an array of patterns
    * matched against both the import specifier and the resolved module path.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#noexternals
+   * @see https://nitro.build/config/build#noexternals
    */
   noExternals?: boolean | (string | RegExp)[];
 
@@ -1112,47 +1070,92 @@ export interface FastnodeBuildOptions {
    *
    * Supports `!pkg` to exclude and `pkg*` for full package trace.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#tracedeps
+   * @see https://nitro.build/config/build#tracedeps
    */
   traceDeps?: (string | RegExp)[];
 
   /**
    * Advanced options for dependency tracing via nf3.
    *
-   * @see https://fastnode.khulnasoft.com/config/build#traceopts
+   * @see https://nitro.build/config/build#traceopts
    * @see https://github.com/unjs/nf3
    */
   traceOpts?: Pick<ExternalsTraceOptions, "nft" | "traceAlias" | "chmod" | "transform" | "hooks">;
+
+  // Advanced
+
+  /**
+   * TypeScript configuration options.
+   *
+   * @see https://nitro.build/config/advanced#typescript
+   */
+  typescript: {
+    /**
+     * TypeScript config used by the bundler (JSX options and path aliases).
+     *
+     * Defaults to the resolved `tsconfig.json` of the project root.
+     */
+    tsConfig?: Partial<TSConfig>;
+
+    /**
+     * Resolve path aliases (`compilerOptions.paths`) of `tsConfig` for the server sources.
+     *
+     * @default true
+     */
+    tsconfigPaths?: boolean;
+  };
+
+  /**
+   * Nitro lifecycle hooks.
+   *
+   * @see https://nitro.build/config/advanced#hooks
+   * @see https://nitro.build/docs/lifecycle
+   * @see https://github.com/unjs/hookable
+   */
+  hooks: NestedHooks<NitroHooks>;
+
+  /**
+   * Preview and deploy command hints (usually filled by deployment presets).
+   *
+   * @see https://nitro.build/config/advanced#commands
+   */
+  commands: {
+    /** Command to preview the production build locally. */
+    preview?: string;
+    /**
+     * Command to deploy the production build.
+     *
+     * Can be a shell command (`./` paths are resolved relative to the output directory)
+     * or a function (used by presets that deploy programmatically).
+     */
+    deploy?: string | ((nitro: Nitro, opts: DeployOptions) => void | Promise<void>);
+  };
+
+  /**
+   * Metadata about the higher-level framework using Nitro (e.g. Nuxt).
+   *
+   * Used by presets and included in build info output.
+   *
+   * @see https://nitro.build/config/advanced#framework
+   */
+  framework: NitroFrameworkInfo;
 }
 
-export interface FastnodeOptions
-  extends
-    PresetOptions,
-    FastnodeInternalOptions,
-    FastnodeGeneralOptions,
-    FastnodeDirOptions,
-    FastnodeFeatureOptions,
-    FastnodeDevOptions,
-    FastnodeLoggingOptions,
-    FastnodeRoutingOptions,
-    FastnodeBuildOptions,
-    FastnodeAdvancedOptions {}
-
 /**
- * User-facing Fastnode configuration used in `fastnode.config.ts` or
+ * User-facing Nitro configuration used in `nitro.config.ts` or
  * `defineConfig()`.
  *
  * All properties are optional and will be merged with defaults and preset
- * values to produce the fully resolved {@link FastnodeOptions}.
+ * values to produce the fully resolved {@link NitroOptions}.
  *
- * @see https://fastnode.khulnasoft.com/config
- * @see https://fastnode.khulnasoft.com/docs/configuration
+ * @see https://nitro.build/config
+ * @see https://nitro.build/docs/configuration
  */
-export interface FastnodeConfig
+export interface NitroConfig
   extends
     Partial<
       Omit<
-        FastnodeOptions,
+        NitroOptions,
         | "routeRules"
         | "rollupConfig"
         | "preset"
@@ -1169,9 +1172,9 @@ export interface FastnodeConfig
         | "tracingChannel"
       >
     >,
-    C12InputConfig<FastnodeConfig> {
+    C12InputConfig<NitroConfig> {
   /** Config overrides applied when prerendering (on top of the build env overrides, `$production` by default). */
-  $prerender?: FastnodeConfig;
+  $prerender?: NitroConfig;
 
   preset?: PresetNameInput;
 
@@ -1179,27 +1182,27 @@ export interface FastnodeConfig
    * Customize the preset used as the **fallback** when no `preset` is set and
    * none of the known hosting providers are auto-detected.
    *
-   * By default, Fastnode falls back to the runtime-based preset (`node`, and
+   * By default, Nitro falls back to the runtime-based preset (`node`, and
    * `deno` or `bun` when running on those runtimes). An explicit `preset`,
-   * the `FASTNODE_PRESET` environment variable, and auto-detected providers
+   * the `NITRO_PRESET` environment variable, and auto-detected providers
    * (Vercel, Netlify, Cloudflare Pages, …) all take precedence over this.
    *
    * Accepts a preset name or an inline preset definition.
    *
-   * @see https://fastnode.khulnasoft.com/config/general#defaultpreset
+   * @see https://nitro.build/config/general#defaultpreset
    */
-  defaultPreset?: PresetNameInput | FastnodePreset;
+  defaultPreset?: PresetNameInput | NitroPreset;
 
-  extends?: string | string[] | FastnodePreset;
+  extends?: string | string[] | NitroPreset;
   routeRules?: { [path: string]: RouteRuleConfig };
   rollupConfig?: Partial<RollupConfig>;
   compatibilityDate?: CompatibilityDateSpec;
   /** @deprecated Migrate to `alias`, `inject`, `polyfills` and `builtinModules`. */
   unenv?: LegacyUnenvPreset | LegacyUnenvPreset[];
   serverDir?: boolean | "./" | "./server" | (string & {});
-  serverEntry?: string | FastnodeOptions["serverEntry"];
-  renderer?: false | FastnodeOptions["renderer"];
-  output?: Partial<FastnodeOptions["output"]>;
+  serverEntry?: string | NitroOptions["serverEntry"];
+  renderer?: false | NitroOptions["renderer"];
+  output?: Partial<NitroOptions["output"]>;
   tracingChannel?: boolean | TracingChannelOptions;
 }
 
@@ -1207,7 +1210,7 @@ export interface FastnodeConfig
 // Config Loader
 // ------------------------------------------------------------
 
-/** Options for loading Fastnode configuration via c12. */
+/** Options for loading Nitro configuration via c12. */
 export interface LoadConfigOptions {
   watch?: boolean;
   c12?: WatchConfigOptions;
@@ -1220,9 +1223,9 @@ export interface LoadConfigOptions {
 // ------------------------------------------------------------
 
 /**
- * A resolved config layer available on `fastnode.options.layers`.
+ * A resolved config layer available on `nitro.options.layers`.
  */
-export interface FastnodeConfigLayer {
+export interface NitroConfigLayer {
   /** Absolute path to the layer directory. */
   cwd: string;
 
@@ -1234,25 +1237,25 @@ export interface FastnodeConfigLayer {
    * defaults). Environment-specific overrides such as `$production` are
    * already applied.
    */
-  config: FastnodeConfig;
+  config: NitroConfig;
 
   /** Layer metadata from `$meta` in the layer config or `extends` options. */
   meta?: { name?: string; [key: string]: unknown };
 }
 
 /**
- * Options for the optional dependencies Fastnode installs on demand.
+ * Options for the optional dependencies Nitro installs on demand.
  *
- * @see https://fastnode.khulnasoft.com/config/build#deps
+ * @see https://nitro.build/config/build#deps
  */
-export interface FastnodeDepsOptions {
+export interface NitroDepsOptions {
   /**
    * Explicit packages to use, by package name, as a path or `file://` URL to the package
    * directory or entry (e.g. `import.meta.resolve("unstorage")`). Relative paths resolve
    * against `rootDir`.
    *
    * By default, these packages are resolved from the project root and installed on demand. A
-   * framework built on top of Fastnode can pass its own copies, so the versions it depends on are
+   * framework built on top of Nitro can pass its own copies, so the versions it depends on are
    * the ones that run. `deps.paths.vite` and `vite.path` are aliases.
    */
   paths?: Record<string, string>;
@@ -1271,21 +1274,26 @@ export interface FastnodeDepsOptions {
 }
 
 /**
- * Vite environment registered as a fetchable service.
+ * Server entry exporting a `fetch` handler, fetched with `fetchService()` from `nitro/services`.
  *
- * @see https://fastnode.khulnasoft.com/config/build#vite
+ * @see https://nitro.build/config/build#services
  */
-export interface ViteServiceConfig {
+export interface NitroServiceConfig {
   /** Path to the service entry. */
   entry: string;
 }
 
 /**
+ * @deprecated Use {@link NitroServiceConfig}.
+ */
+export type ViteServiceConfig = NitroServiceConfig;
+
+/**
  * Configuration for a public asset directory served in development and
  * bundled in production.
  *
- * @see https://fastnode.khulnasoft.com/config/assets#publicassets
- * @see https://fastnode.khulnasoft.com/docs/assets
+ * @see https://nitro.build/config/assets#publicassets
+ * @see https://nitro.build/docs/assets
  */
 export interface PublicAssetDir {
   /** URL prefix under which these assets are served. */
@@ -1304,7 +1312,7 @@ export interface PublicAssetDir {
   /**
    * Pass `false` to disable ignore patterns when scanning the directory,
    * or pass an array of glob patterns to ignore (overrides global
-   * `fastnode.ignore` patterns).
+   * `nitro.ignore` patterns).
    */
   ignore?: false | string[];
 }
@@ -1312,22 +1320,34 @@ export interface PublicAssetDir {
 /**
  * Pre-compression options for public assets and prerendered routes.
  *
- * @see https://fastnode.khulnasoft.com/config/assets#compresspublicassets
+ * @see https://nitro.build/config/assets#compresspublicassets
  */
 export interface CompressOptions {
   /** Enable gzip pre-compression. */
   gzip?: boolean;
-  /** Enable brotli pre-compression. */
-  brotli?: boolean;
+  /** Enable brotli pre-compression. Pass an object to configure it. */
+  brotli?: boolean | BrotliCompressOptions;
   /** Enable zstd pre-compression. */
   zstd?: boolean;
 }
 
 /**
+ * Brotli pre-compression options.
+ */
+export interface BrotliCompressOptions {
+  /**
+   * Brotli quality, from `0` to `11`. Higher values produce smaller files and take longer to build.
+   *
+   * @default 10
+   */
+  quality?: number;
+}
+
+/**
  * Configuration for a server-side asset directory bundled at build time.
  *
- * @see https://fastnode.khulnasoft.com/config/assets#serverassets
- * @see https://fastnode.khulnasoft.com/docs/assets#server-assets
+ * @see https://nitro.build/config/assets#serverassets
+ * @see https://nitro.build/docs/assets#server-assets
  */
 export interface ServerAssetDir {
   /** Logical name used to access the asset group at runtime. */
@@ -1343,7 +1363,7 @@ export interface ServerAssetDir {
 /**
  * Tracing channel options.
  *
- * @see https://fastnode.khulnasoft.com/config/advanced#tracingchannel
+ * @see https://nitro.build/config/advanced#tracingchannel
  */
 export interface TracingChannelOptions {
   srvx?: boolean;
@@ -1403,8 +1423,8 @@ export type KVMount = BuiltinKVMount | CustomKVMount;
  * Keys are mount-point paths; values specify the unstorage driver
  * and its options.
  *
- * @see https://fastnode.khulnasoft.com/config/storage#kv
- * @see https://fastnode.khulnasoft.com/docs/storage
+ * @see https://nitro.build/config/storage#kv
+ * @see https://nitro.build/docs/storage
  */
 export interface KVMounts {
   [path: string]: KVMount;
@@ -1419,16 +1439,16 @@ export type StorageMounts = KVMounts;
 // Cache
 
 /** Cache storage driver. */
-export type FastnodeCacheDriver = "memory" | "fs" | "kv";
+export type NitroCacheDriver = "memory" | "fs" | "kv";
 
 /** Options shared by cached functions and cached handlers. */
-export type FastnodeCacheFunctionDefaults = Pick<
+export type NitroCacheFunctionDefaults = Pick<
   OCacheOptions,
   "maxAge" | "swr" | "staleMaxAge" | "maxResolveTime" | "base"
 >;
 
 /** Options that only apply to cached handlers and `cache` route rules. */
-export type FastnodeCacheHandlerDefaults = Pick<
+export type NitroCacheHandlerDefaults = Pick<
   OCacheEventHandlerOptions,
   | "varies"
   | "allowQuery"
@@ -1440,26 +1460,25 @@ export type FastnodeCacheHandlerDefaults = Pick<
 >;
 
 /** Global default options for cached functions, cached handlers and `cache` route rules. */
-export interface FastnodeCacheDefaults
-  extends FastnodeCacheFunctionDefaults, FastnodeCacheHandlerDefaults {}
+export interface NitroCacheDefaults extends NitroCacheFunctionDefaults, NitroCacheHandlerDefaults {}
 
 /**
  * Cache configuration.
  *
- * @see https://fastnode.khulnasoft.com/config/storage#cache
+ * @see https://nitro.build/config/storage#cache
  */
-export interface FastnodeCacheConfig {
+export interface NitroCacheConfig {
   /**
    * Cache storage driver.
    *
    * - `"memory"`: in-process LRU memory storage (not persisted across restarts).
    * - `"fs"`: filesystem storage (Node.js compatible runtimes only).
-   * - `"kv"`: the Fastnode [KV storage layer](https://fastnode.khulnasoft.com/docs/storage) (`useKV()`).
+   * - `"kv"`: the Nitro [KV storage layer](https://nitro.build/docs/storage) (`useKV()`).
    *
    * Defaults to `"kv"` when a `cache` (or `cache:*` / `cache/*`) KV mount point is
    * configured, and to `"memory"` otherwise.
    */
-  driver?: FastnodeCacheDriver;
+  driver?: NitroCacheDriver;
 
   /** Options for the `memory` driver. */
   memory?: Omit<OCacheMemoryStorageOptions, "sizeOf">;
@@ -1484,7 +1503,7 @@ export interface FastnodeCacheConfig {
    * them, handler-only options only apply to cached handlers and route rules.
    * Per-cache options take precedence.
    */
-  defaults?: FastnodeCacheDefaults;
+  defaults?: NitroCacheDefaults;
 }
 
 // Database
@@ -1495,8 +1514,8 @@ export type DatabaseConnectionName = "default" | (string & {});
 /**
  * Database connection configuration specifying a db0 connector and options.
  *
- * @see https://fastnode.khulnasoft.com/config/storage#database
- * @see https://fastnode.khulnasoft.com/docs/database
+ * @see https://nitro.build/config/storage#database
+ * @see https://nitro.build/docs/database
  */
 export type DatabaseConnectionConfig = [DatabaseConnectorName] extends [never]
   ? { connector: string; options?: Record<string, JsonValue> }
@@ -1521,19 +1540,19 @@ export type DatabaseConnectionConfigs = Record<DatabaseConnectionName, DatabaseC
  * Server runtime configuration accessible via `useRuntimeConfig()`.
  *
  * Values can be overridden at runtime using environment variables with
- * the `FASTNODE_` prefix. An alternative prefix can be configured via
- * `fastnode.envPrefix` or `FASTNODE_ENV_PREFIX`.
+ * the `NITRO_` prefix. An alternative prefix can be configured via
+ * `nitro.envPrefix` or `NITRO_ENV_PREFIX`.
  *
- * @see https://fastnode.khulnasoft.com/config/general#runtimeconfig
+ * @see https://nitro.build/config/general#runtimeconfig
  */
-export interface FastnodeRuntimeConfig {
-  fastnode?: {
+export interface NitroRuntimeConfig {
+  nitro?: {
     envPrefix?: string;
     envExpansion?: boolean;
     routeRules?: {
       [path: string]: RouteRuleConfig;
     };
-    openAPI?: FastnodeOpenAPIConfig;
+    openAPI?: NitroOpenAPIConfig;
   };
   [key: string]: any;
 }

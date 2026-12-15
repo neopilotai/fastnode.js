@@ -1,4 +1,4 @@
-import { useRuntimeConfig } from "fastnode/runtime-config";
+import { useRuntimeConfig } from "nitro/runtime-config";
 
 export default {
   fetch(req: Request) {

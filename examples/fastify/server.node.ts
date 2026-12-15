@@ -2,7 +2,7 @@ import Fastify from "fastify";
 
 const app = Fastify();
 
-app.get("/", () => "Hello, Fastify with Fastnode!");
+app.get("/", () => "Hello, Fastify with Nitro!");
 
 await app.ready();
 

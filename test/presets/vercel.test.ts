@@ -6,18 +6,18 @@ import { joinURL } from "ufo";
 import { routeToRegExp } from "rou3";
 import { describe, expect, it, vi, beforeAll, afterAll } from "vitest";
 import { isBun } from "std-env";
-import { setupTest, testFastnode, fixtureDir } from "../tests.ts";
+import { setupTest, testNitro, fixtureDir } from "../tests.ts";
 import { toFetchHandler } from "srvx/node";
 
 const presetFixturesDir = resolve(import.meta.dirname, "fixtures");
 
 const VERCEL_REQUEST_CONTEXT = Symbol.for("@vercel/request-context");
 
-// NOTE: Always prefer extending the existing `fastnode:preset:vercel:web` matrix
+// NOTE: Always prefer extending the existing `nitro:preset:vercel:web` matrix
 // (its setup/build is shared across assertions) over adding new top-level
 // `describe` blocks, which trigger a separate build and slow down CI.
 
-describe("fastnode:preset:vercel:web", async () => {
+describe("nitro:preset:vercel:web", async () => {
   const TEST_HASH_SALT = "initial";
 
   // Example salt used to exercise `VERCEL_HASH_SALT` namespacing of immutable
@@ -75,7 +75,7 @@ describe("fastnode:preset:vercel:web", async () => {
     process.env.VERCEL_HASH_SALT = prevHashSalt;
   }
 
-  testFastnode(
+  testNitro(
     ctx,
     async () => {
       const { fetch: fetchHandler } = await import(
@@ -108,7 +108,7 @@ describe("fastnode:preset:vercel:web", async () => {
               },
             ],
             "framework": {
-              "name": "fastnode",
+              "name": "nitro",
               "version": "3.x",
             },
             "overrides": {
@@ -252,14 +252,14 @@ describe("fastnode:preset:vercel:web", async () => {
               },
               {
                 "headers": {
-                  "Location": "https://fastnode.khulnasoft.com/$1",
+                  "Location": "https://nitro.build/$1",
                 },
                 "src": "^\\/rules\\/redirect\\/wildcard(?:\\/(?<_0>(?:[\\s\\S]*[^/])?\\/*?))??\\/?$",
                 "status": 307,
               },
               {
                 "headers": {
-                  "Location": "https://fastnode.khulnasoft.com/",
+                  "Location": "https://nitro.build/",
                 },
                 "src": "^\\/rules\\/redirect\\/obj\\/?$",
                 "status": 308,
@@ -355,6 +355,10 @@ describe("fastnode:preset:vercel:web", async () => {
                 "src": "^\\/_ws\\/?$",
               },
               {
+                "dest": "/ws-shared",
+                "src": "^\\/ws-shared\\/?$",
+              },
+              {
                 "dest": "/wasm/static-import",
                 "src": "^\\/wasm\\/static-import\\/?$",
               },
@@ -405,6 +409,10 @@ describe("fastnode:preset:vercel:web", async () => {
               {
                 "dest": "/modules",
                 "src": "^\\/modules\\/?$",
+              },
+              {
+                "dest": "/literal--v1----",
+                "src": "^\\/literal\\(v1\\)\\+\\/?$",
               },
               {
                 "dest": "/jsx",
@@ -475,6 +483,10 @@ describe("fastnode:preset:vercel:web", async () => {
                 "src": "^\\/cjs-builtins\\/?$",
               },
               {
+                "dest": "/bundler-esm",
+                "src": "^\\/bundler-esm\\/?$",
+              },
+              {
                 "dest": "/build-plugins",
                 "src": "^\\/build-plugins\\/?$",
               },
@@ -521,6 +533,10 @@ describe("fastnode:preset:vercel:web", async () => {
               {
                 "dest": "/api/middleware-order",
                 "src": "^\\/api\\/middleware-order\\/?$",
+              },
+              {
+                "dest": "/api/methods/no-head",
+                "src": "^\\/api\\/methods\\/no-head\\/?$",
               },
               {
                 "dest": "/api/methods/search",
@@ -612,10 +628,10 @@ describe("fastnode:preset:vercel:web", async () => {
         const expectedDir = joinURL(
           "_vercel/immutable",
           TEST_HASH_SALT,
-          ctx.fastnode!.options.framework.name || ""
+          ctx.nitro!.options.framework.name || ""
         );
-        expect(ctx.fastnode!.options.buildAssetsDir).toBe(expectedDir);
-        expect(expectedDir).toBe(`_vercel/immutable/${TEST_HASH_SALT}/fastnode`);
+        expect(ctx.nitro!.options.buildAssetsDir).toBe(expectedDir);
+        expect(expectedDir).toBe(`_vercel/immutable/${TEST_HASH_SALT}/nitro`);
 
         const manifest = await fsp
           .readFile(resolve(ctx.outDir, "immutable.json"), "utf8")
@@ -819,6 +835,7 @@ describe("fastnode:preset:vercel:web", async () => {
             "functions/api/methods/get.func (symlink)",
             "functions/api/methods/guarded.func (symlink)",
             "functions/api/methods/head.func (symlink)",
+            "functions/api/methods/no-head.func (symlink)",
             "functions/api/methods/search.func (symlink)",
             "functions/api/middleware-order.func (symlink)",
             "functions/api/param/[test_id].func (symlink)",
@@ -832,6 +849,7 @@ describe("fastnode:preset:vercel:web", async () => {
             "functions/assets/all.func (symlink)",
             "functions/assets/md.func (symlink)",
             "functions/build-plugins.func (symlink)",
+            "functions/bundler-esm.func (symlink)",
             "functions/cjs-builtins.func (symlink)",
             "functions/config.func (symlink)",
             "functions/context.func (symlink)",
@@ -849,6 +867,7 @@ describe("fastnode:preset:vercel:web", async () => {
             "functions/import-attributes.func (symlink)",
             "functions/imports.func (symlink)",
             "functions/jsx.func (symlink)",
+            "functions/literal--v1----.func (symlink)",
             "functions/modules.func (symlink)",
             "functions/node-compat.func (symlink)",
             "functions/raw.func (symlink)",
@@ -879,6 +898,7 @@ describe("fastnode:preset:vercel:web", async () => {
             "functions/wait-until.func (symlink)",
             "functions/wasm/dynamic-import.func (symlink)",
             "functions/wasm/static-import.func (symlink)",
+            "functions/ws-shared.func (symlink)",
           ]
         `);
       });
@@ -917,7 +937,7 @@ describe("fastnode:preset:vercel:web", async () => {
       });
 
       it("should preserve dependency symlink targets inside functionRules directories", async () => {
-        const dependencyPath = "node_modules/@fixture/fastnode-lib";
+        const dependencyPath = "node_modules/@fixture/nitro-lib";
         const serverTarget = await fsp.readlink(
           resolve(ctx.outDir, "functions/__server.func", dependencyPath)
         );
@@ -995,7 +1015,7 @@ describe("fastnode:preset:vercel:web", async () => {
   );
 });
 
-describe("fastnode:preset:vercel:node", async () => {
+describe("nitro:preset:vercel:node", async () => {
   const ctx = await setupTest("vercel", {
     outDirSuffix: "-node",
     config: {
@@ -1005,11 +1025,15 @@ describe("fastnode:preset:vercel:node", async () => {
           route: "/_ws",
           handler: resolve(presetFixturesDir, "websocket.ts"),
         },
+        {
+          route: "/_request-info",
+          handler: resolve(presetFixturesDir, "request-info.ts"),
+        },
       ],
       vercel: { entryFormat: "node", schedules: "private" },
     },
   });
-  testFastnode(
+  testNitro(
     ctx,
     async () => {
       const nodeHandler = await import(
@@ -1048,6 +1072,66 @@ describe("fastnode:preset:vercel:node", async () => {
         expect(waitUntil.mock.calls[0][0]).toBeInstanceOf(Promise);
       });
 
+      it.skipIf(isBun)("should resolve forwarded url and ip on a keep-alive socket", async () => {
+        const nodeHandler = await import(
+          resolve(ctx.outDir, "functions/__server.func/index.mjs")
+        ).then((r) => r.default || r);
+
+        const { Agent, request } = await import("node:http");
+        const errors: unknown[] = [];
+        const server = new Server((req, res) => {
+          Promise.resolve(nodeHandler(req, res)).catch((error) => {
+            errors.push(error);
+            res.statusCode = 500;
+            res.end();
+          });
+        });
+        let connections = 0;
+        server.on("connection", () => connections++);
+        await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+        const { port } = server.address() as { port: number };
+        const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+        const get = (ip: string) =>
+          new Promise<{ status?: number; body: string }>((resolve, reject) => {
+            const req = request(
+              {
+                agent,
+                port,
+                host: "127.0.0.1",
+                path: "/_request-info?q=1",
+                headers: {
+                  "x-forwarded-for": ip,
+                  "x-forwarded-proto": "https",
+                  "x-forwarded-host": "app.vercel.app",
+                },
+              },
+              (res) => {
+                let body = "";
+                res.setEncoding("utf8");
+                res.on("data", (chunk) => (body += chunk));
+                res.on("end", () => resolve({ status: res.statusCode, body }));
+              }
+            );
+            req.on("error", reject);
+            req.end();
+          });
+        try {
+          for (const ip of ["203.0.113.1", "203.0.113.2", "203.0.113.3"]) {
+            const res = await get(ip);
+            expect(res.status).toBe(200);
+            expect(JSON.parse(res.body)).toEqual({
+              url: "https://app.vercel.app/_request-info?q=1",
+              ip,
+            });
+          }
+          expect(errors).toEqual([]);
+          expect(connections).toBe(1);
+        } finally {
+          agent.destroy();
+          await new Promise((r) => server.close(r));
+        }
+      });
+
       it("should emit vercel schedules instead of cron jobs", async () => {
         const config = await fsp
           .readFile(resolve(ctx.outDir, "config.json"), "utf8")
@@ -1063,7 +1147,7 @@ describe("fastnode:preset:vercel:node", async () => {
           .readFile(resolve(ctx.outDir, "functions/_vercel/tasks.func/.vc-config.json"), "utf8")
           .then((r) => JSON.parse(r));
         expect(funcConfig.experimentalTriggers).toEqual([{ type: "schedule/v1beta" }]);
-        expect(funcConfig.environment).toMatchObject({ FASTNODE_VERCEL_SCHEDULES_FUNCTION: "1" });
+        expect(funcConfig.environment).toMatchObject({ NITRO_VERCEL_SCHEDULES_FUNCTION: "1" });
       });
 
       it("should not route public requests to the private schedules function", async () => {
@@ -1104,7 +1188,7 @@ describe("fastnode:preset:vercel:node", async () => {
       });
 
       it("should run the task of a schedule dispatch in the private function", async () => {
-        vi.stubEnv("FASTNODE_VERCEL_SCHEDULES_FUNCTION", "1");
+        vi.stubEnv("NITRO_VERCEL_SCHEDULES_FUNCTION", "1");
         try {
           const res = await dispatch();
           expect(res.status).toBe(200);
@@ -1134,7 +1218,7 @@ describe("fastnode:preset:vercel:node", async () => {
   );
 });
 
-describe("fastnode:preset:vercel:bun", async () => {
+describe("nitro:preset:vercel:bun", async () => {
   const ctx = await setupTest("vercel", {
     outDirSuffix: "-bun",
     config: {
@@ -1164,7 +1248,7 @@ describe("fastnode:preset:vercel:bun", async () => {
   });
 });
 
-describe.skip("fastnode:preset:vercel:bun-verceljson", async () => {
+describe.skip("nitro:preset:vercel:bun-verceljson", async () => {
   const vercelJsonPath = join(fixtureDir, "vercel.json");
 
   const ctx = await setupTest("vercel", {

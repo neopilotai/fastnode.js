@@ -1,4 +1,5 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
+import type { ConsolaInstance } from "../types/_consola.ts";
 import { randomBytes } from "node:crypto";
 import { stat, mkdir, rm, writeFile as fspWriteFile } from "node:fs/promises";
 import { dirname, join } from "pathe";
@@ -13,9 +14,9 @@ export function prettyPath(p: string, highlight = true) {
   return highlight ? colors.cyan(p) : p;
 }
 
-export function resolveFastnodePath(
+export function resolveNitroPath(
   path: string,
-  fastnodeOptions: Fastnode["options"],
+  nitroOptions: Nitro["options"],
   base?: string
 ): string {
   if (typeof path !== "string") {
@@ -23,15 +24,15 @@ export function resolveFastnodePath(
   }
 
   // TODO: Skip if no template used
-  path = _compilePathTemplate(path)(fastnodeOptions);
-  path = resolveAlias(path, fastnodeOptions.alias);
+  path = _compilePathTemplate(path)(nitroOptions);
+  path = resolveAlias(path, nitroOptions.alias);
 
   // eslint-disable-next-line no-control-regex
   if (/^[#\u0000]/.test(path)) {
     return path;
   }
 
-  return resolve(base || fastnodeOptions.rootDir, path);
+  return resolve(base || nitroOptions.rootDir, path);
 }
 
 function _compilePathTemplate(contents: string) {
@@ -45,11 +46,15 @@ function _compilePathTemplate(contents: string) {
     });
 }
 
-export async function writeFile(file: string, contents: Buffer | string, log = false) {
+export async function writeFile(
+  file: string,
+  contents: Buffer | string,
+  log: ConsolaInstance | false = false
+) {
   await mkdir(dirname(file), { recursive: true });
   await fspWriteFile(file, contents, typeof contents === "string" ? "utf8" : undefined);
   if (log) {
-    consola.info("Generated", prettyPath(file));
+    log.info("Generated", prettyPath(file));
   }
 }
 
@@ -67,7 +72,7 @@ export async function isDirectory(path: string) {
  */
 export async function isCaseInsensitiveFS(dir: string) {
   await mkdir(dir, { recursive: true });
-  const name = `.fastnode-case-${randomBytes(6).toString("hex")}`;
+  const name = `.nitro-case-${randomBytes(6).toString("hex")}`;
   const probe = join(dir, name);
   await fspWriteFile(probe, "");
   try {

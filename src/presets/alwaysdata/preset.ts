@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 
-const alwaysdata = defineFastnodePreset(
+const alwaysdata = defineNitroPreset(
   {
     extends: "node-server",
     serveStatic: true,

@@ -1,6 +1,6 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import type { Plugin } from "rollup";
-import { pkgDir } from "#fastnode/meta";
+import { pkgDir } from "#nitro/meta";
 import { depPackageName } from "../../utils/_dep-path.ts";
 import { deps } from "../../utils/_deps.ts";
 import type { DepId } from "../../utils/_deps.ts";
@@ -17,9 +17,9 @@ export const OPTIONAL_RUNTIME_DEPS_RE: RegExp = new RegExp(
   `^(${optionalRuntimeDeps.join("|")})(\\/|$)`
 );
 
-const RUNTIME_IMPORTER_RE = new RegExp(`^(#fastnode/|\0|${pathRegExp(pkgDir)}(?!.*node_modules))`);
+const RUNTIME_IMPORTER_RE = new RegExp(`^(#nitro/|\0|${pathRegExp(pkgDir)}(?!.*node_modules))`);
 
-/** Whether a module is part of the Fastnode runtime (or a Fastnode virtual module). */
+/** Whether a module is part of the Nitro runtime (or a Nitro virtual module). */
 export function isRuntimeImporter(importer: string | undefined): boolean {
   return !!importer && RUNTIME_IMPORTER_RE.test(importer);
 }
@@ -28,27 +28,27 @@ export function isRuntimeImporter(importer: string | undefined): boolean {
  * Ensure an optional runtime dependency imported as `id` is installed in the project,
  * installing it (without prompting) if missing.
  */
-export async function ensureRuntimeDep(fastnode: Fastnode, id: string): Promise<void> {
-  const opts = runtimeDepOptions(fastnode, id);
+export async function ensureRuntimeDep(nitro: Nitro, id: string): Promise<void> {
+  const opts = runtimeDepOptions(nitro, id);
   if (!(await ensureDep(opts))) {
     throw missingDepError(opts);
   }
 }
 
 /** Error for an optional runtime dependency imported as `id` that is not installed. */
-export function missingRuntimeDepError(fastnode: Fastnode, id: string): Error {
-  return missingDepError(runtimeDepOptions(fastnode, id));
+export function missingRuntimeDepError(nitro: Nitro, id: string): Error {
+  return missingDepError(runtimeDepOptions(nitro, id));
 }
 
 /**
- * Resolves optional runtime dependencies (`unstorage`, `db0`) imported by the Fastnode runtime.
+ * Resolves optional runtime dependencies (`unstorage`, `db0`) imported by the Nitro runtime.
  *
- * They are not dependencies of Fastnode: they are resolved from the project and only installed
- * once a build actually imports them (e.g. `fastnode/kv` or `fastnode/database` is used).
+ * They are not dependencies of Nitro: they are resolved from the project and only installed
+ * once a build actually imports them (e.g. `nitro/kv` or `nitro/database` is used).
  */
-export function runtimeDeps(fastnode: Fastnode): Plugin {
+export function runtimeDeps(nitro: Nitro): Plugin {
   return {
-    name: "fastnode:runtime-deps",
+    name: "nitro:runtime-deps",
     resolveId: {
       order: "pre",
       filter: { id: OPTIONAL_RUNTIME_DEPS_RE },
@@ -57,15 +57,15 @@ export function runtimeDeps(fastnode: Fastnode): Plugin {
         if (!isRuntimeImporter(importer)) {
           return;
         }
-        await ensureRuntimeDep(fastnode, id);
+        await ensureRuntimeDep(nitro, id);
         const path = resolveDep(id, {
-          dir: fastnode.options.rootDir,
-          deps: fastnode.options.deps,
+          dir: nitro.options.rootDir,
+          deps: nitro.options.deps,
         });
         if (!path) {
           const name = depPackageName(id);
           throw new Error(
-            `Cannot resolve \`${id}\` from \`${fastnode.options.rootDir}\`. Please make sure \`${name}@${deps[name as DepId].version}\` is installed in your project.`
+            `Cannot resolve \`${id}\` from \`${nitro.options.rootDir}\`. Please make sure \`${name}@${deps[name as DepId].version}\` is installed in your project.`
           );
         }
         return (await this.resolve(path, importer, { ...options, skipSelf: true })) || path;
@@ -74,11 +74,11 @@ export function runtimeDeps(fastnode: Fastnode): Plugin {
   };
 }
 
-function runtimeDepOptions(fastnode: Fastnode, id: string) {
+function runtimeDepOptions(nitro: Nitro, id: string) {
   const name = depPackageName(id) as DepId;
   return {
     id: name,
-    dir: fastnode.options.rootDir,
-    deps: fastnode.options.deps,
+    dir: nitro.options.rootDir,
+    deps: nitro.options.deps,
   };
 }

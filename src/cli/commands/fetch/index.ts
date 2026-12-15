@@ -5,7 +5,7 @@ import { finished, pipeline } from "node:stream/promises";
 import { defineCommand } from "citty";
 import { LogLevels, consola } from "consola";
 import { resolve } from "pathe";
-import { startUnbundledServer } from "../../../build/builders/unbundled/serve.ts";
+import { startUnbundledServer } from "../../../build/unbundled/serve.ts";
 import { fetchDevServer, findDevServer } from "./_dev.ts";
 import { type FetchOptions, createFetchRequest, fetchArgs, parseFetchArgs } from "./_request.ts";
 
@@ -105,7 +105,7 @@ export default defineCommand({
       if (abort.signal.aborted) {
         // Interrupted
       } else if (outputError) {
-        // Like curl, also when stdout is closed early (`fastnode fetch | head`)
+        // Like curl, also when stdout is closed early (`nitro fetch | head`)
         exitCode = 23;
         if (!opts.silent && (outputError as NodeJS.ErrnoException).code !== "EPIPE") {
           consola.error(`Failed writing the output: ${outputError.message}`);

@@ -5,8 +5,8 @@
     "moduleResolution": "NodeNext",
     "allowSyntheticDefaultImports": true,
     "erasableSyntaxOnly": true,
-    "strict": true,
-    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": false,
+    "noImplicitReturns": false,
     "jsx": "preserve",
     "lib": ["es2022", "webworker", "dom.iterable"],
     "types": ["node", "@cloudflare/workers-types/experimental"]

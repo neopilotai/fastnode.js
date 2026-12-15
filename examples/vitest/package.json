@@ -9,7 +9,7 @@
     "unstorage": "^2.0.0-beta.0"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "vite": "latest",
     "vitest": "latest"
   }

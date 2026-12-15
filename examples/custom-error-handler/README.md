@@ -1,11 +1,11 @@
-This example shows how to intercept all errors and return a custom response format. When any route throws an error, Fastnode calls your error handler instead of returning the default error page.
+This example shows how to intercept all errors and return a custom response format. When any route throws an error, Nitro calls your error handler instead of returning the default error page.
 
 ## Error Handler
 
 Create an `error.ts` file in your project root to define the global error handler:
 
 ```ts [error.ts]
-import { defineErrorHandler } from "fastnode";
+import { defineErrorHandler } from "nitro";
 
 export default defineErrorHandler((error, _event) => {
   return new Response(`Custom Error Handler: ${error.message}`, {
@@ -22,7 +22,7 @@ The handler receives the thrown error and the H3 event object. You can use the e
 The main handler throws an error to demonstrate the custom error handler:
 
 ```ts [server.ts]
-import { defineHandler, HTTPError } from "fastnode";
+import { defineHandler, HTTPError } from "nitro";
 
 export default defineHandler(() => {
   throw new HTTPError("Example Error!", { status: 500 });

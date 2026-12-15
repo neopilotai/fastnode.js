@@ -1,5 +1,5 @@
 {
-  "extends": "fastnode/tsconfig",
+  "extends": "nitro/tsconfig",
   "compilerOptions": {
     "baseUrl": ".",
     "jsx": "react-jsx",

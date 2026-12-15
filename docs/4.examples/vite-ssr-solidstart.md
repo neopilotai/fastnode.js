@@ -6,7 +6,7 @@ icon: i-logos-solidjs-icon
 
 # SSR with SolidStart
 
-> Server-side rendering with SolidStart in Fastnode using Vite.
+> Server-side rendering with SolidStart in Nitro using Vite.
 
 <!-- automd:ui-code-tree src="../../examples/vite-ssr-solidstart" default="src/entry-server.tsx" ignore="README.md,GUIDE.md" expandAll -->
 
@@ -21,11 +21,11 @@ icon: i-logos-solidjs-icon
     "build": "vite build"
   },
   "dependencies": {
-    "@solidjs/meta": "^0.29.4",
-    "@solidjs/router": "^1.0.0",
-    "@solidjs/start": "^2.1.0",
-    "fastnode": "latest",
-    "solid-js": "^1.9.17",
+    "@solidjs/meta": "^0.29.8",
+    "@solidjs/router": "^1.0.3",
+    "@solidjs/start": "^2.2.5",
+    "nitro": "latest",
+    "solid-js": "^1.9.18",
     "vite": "latest"
   },
   "engines": {
@@ -59,10 +59,10 @@ icon: i-logos-solidjs-icon
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
 import { solidStart } from "@solidjs/start/config";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  plugins: [solidStart(), fastnode()],
+  plugins: [solidStart(), nitro()],
 });
 ```
 
@@ -210,25 +210,25 @@ export default function Home() {
 
 <!-- automd:file src="../../examples/vite-ssr-solidstart/README.md" -->
 
-Set up server-side rendering (SSR) with Solid, Vite, and Fastnode. This setup enables streaming HTML responses, automatic asset management, and client hydration.
+Set up server-side rendering (SSR) with Solid, Vite, and Nitro. This setup enables streaming HTML responses, automatic asset management, and client hydration.
 
 ## Overview
 
-1. Add the Fastnode Vite plugin to your Vite config
+1. Add the Nitro Vite plugin to your Vite config
 2. Create a server entry that renders your app to HTML
 3. Create a client entry that hydrates the server-rendered HTML
 
 ## 1. Configure Vite
 
-Add the SolidStart and Fastnode plugins to your Vite config.
+Add the SolidStart and Nitro plugins to your Vite config.
 
 ```js [vite.config.ts]
 import { defineConfig } from "vite";
 import { solidStart } from "@solidjs/start/config";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  plugins: [solidStart(), fastnode()],
+  plugins: [solidStart(), nitro()],
 });
 ```
 

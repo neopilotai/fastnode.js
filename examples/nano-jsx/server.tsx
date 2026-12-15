@@ -1,6 +1,6 @@
-import { defineHandler, html } from "fastnode";
+import { defineHandler, html } from "nitro";
 import { renderSSR } from "nano-jsx";
 
 export default defineHandler(() => {
-  return html(renderSSR(() => <h1>Fastnode + nano-jsx works!</h1>));
+  return html(renderSSR(() => <h1>Nitro + nano-jsx works!</h1>));
 });

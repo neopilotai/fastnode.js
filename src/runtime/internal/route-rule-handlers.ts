@@ -1,12 +1,12 @@
-// Fastnode's `cache` rule handler for the compiled route-rules matcher (see
+// Nitro's `cache` rule handler for the compiled route-rules matcher (see
 // `src/build/virtual/routing.ts`). The built-in handlers (`headers`,
 // `redirect`, `proxy`, `cors`) are imported straight from `h3/rules` by the
 // compiler's default preset; only `cache` is overridden here so it stays bound
-// to Fastnode's cache storage (`cache` config), defaults and stable cache keys.
+// to Nitro's cache storage (`cache` config), defaults and stable cache keys.
 import type { RuleHandler } from "h3/rules";
 import { createOcacheRuleHandler } from "h3/rules/cache";
 import { FastResponse } from "srvx";
-import { cacheHandlerDefaults } from "#fastnode/virtual/cache";
+import { cacheHandlerDefaults } from "#nitro/virtual/cache";
 import { cacheStorage, defaultOnError } from "./cache.ts";
 
 // `/* @__PURE__ */` so an app that uses only non-cache rules (e.g. `headers`)
@@ -14,9 +14,9 @@ import { cacheStorage, defaultOnError } from "./cache.ts";
 export const cache: RuleHandler<"cache"> = /* @__PURE__ */ createOcacheRuleHandler({
   storage: cacheStorage,
   defaults: {
-    // Preserve Fastnode's cache storage key convention (`fastnode/route-rules`) so
+    // Preserve Nitro's cache storage key convention (`nitro/route-rules`) so
     // existing cache entries stay valid.
-    group: "fastnode/route-rules",
+    group: "nitro/route-rules",
     onError: defaultOnError,
     createResponse: (body, init) => new FastResponse(body as BodyInit, init),
     ...cacheHandlerDefaults,

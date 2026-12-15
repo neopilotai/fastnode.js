@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  plugins: [fastnode({ prerender: { routes: ["/"] } })],
+  plugins: [nitro({ prerender: { routes: ["/"] } })],
   environments: {
     client: {
       build: { rollupOptions: { input: "src/entry-client.ts" } },

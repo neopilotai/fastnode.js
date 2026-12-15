@@ -1,5 +1,5 @@
-import "#fastnode/virtual/polyfills";
+import "#nitro/virtual/polyfills";
 import { toNodeHandler } from "srvx/node";
-import { useFastnodeApp } from "fastnode/app";
+import { useNitroApp } from "nitro/app";
 
-export default toNodeHandler(useFastnodeApp().fetch);
+export default toNodeHandler(useNitroApp().fetch);

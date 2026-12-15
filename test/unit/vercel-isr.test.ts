@@ -23,7 +23,7 @@ describe("isrRouteRewrite", () => {
       expect(isrRouteRewrite("/index-isr?__isr_route=%2F", "__isr_route=%2F")).toEqual(["/", ""]);
     });
 
-    // Regression: https://github.com/khulnasoft/fastnode/issues/4408
+    // Regression: https://github.com/nitrojs/nitro/issues/4408
     // The query string (allowQuery/passQuery params) must reach the render.
     it("preserves allowQuery params from x-now-route-matches", () => {
       expect(
@@ -66,7 +66,7 @@ describe("isrRouteRewrite", () => {
       ]);
     });
 
-    // Regression: https://github.com/khulnasoft/fastnode/issues/4446
+    // Regression: https://github.com/nitrojs/nitro/issues/4446
     // `x-now-route-matches` is an undocumented contract that has changed
     // before. When it arrives without the ISR routing param, the identical
     // value is still on the rewritten request URL, so use it instead of
@@ -110,6 +110,46 @@ describe("isrRouteRewrite", () => {
       expect(isrRouteRewrite("/x", "__isr_route=%2Fposts%2F100%25off")).toEqual([
         "/posts/100%off",
         "",
+      ]);
+    });
+  });
+
+  // Regression: https://github.com/nitrojs/nitro/issues/5221
+  // A direct request to the function path can carry any `__isr_route` value.
+  describe("only rewrites to a same-origin pathname", () => {
+    const rewrite = (route: string) => [
+      isrRouteRewrite(`/__server?__isr_route=${encodeURIComponent(route)}&lang=es`, null),
+      isrRouteRewrite("/__server", `__isr_route=${encodeURIComponent(route)}`),
+    ];
+
+    it.each([
+      "//evil.example/x",
+      "///evil.example/x",
+      "/\\evil.example/x",
+      "/\t/evil.example/x",
+      "/\n/evil.example/x",
+      "/.//evil.example/x",
+      "https://evil.example/x",
+      "\\\\evil.example/x",
+      "admin",
+      "",
+    ])("rejects %j", (route) => {
+      expect(rewrite(route)).toEqual([undefined, undefined]);
+    });
+
+    it.each([
+      ["/a/../admin", "/admin"],
+      ["/%2e%2e/admin", "/admin"],
+      ["/admin?x", "/admin"],
+      ["/admin#x", "/admin"],
+      ["/posts/x y", "/posts/x%20y"],
+      ["/posts/a%2Fb", "/posts/a%2Fb"],
+      ["/posts/caf%C3%A9", "/posts/caf%C3%A9"],
+      ["/%2F%2Fevil.example/x", "/%2F%2Fevil.example/x"],
+    ])("resolves %j to %j", (route, pathname) => {
+      expect(rewrite(route)).toEqual([
+        [pathname, "lang=es"],
+        [pathname, ""],
       ]);
     });
   });

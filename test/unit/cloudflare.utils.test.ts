@@ -1,16 +1,16 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "pathe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writeWranglerConfig } from "../../src/presets/cloudflare/utils.ts";
 
-function createFastnodeStub(
+function createNitroStub(
   overrides: { static?: boolean; compatibilityDate?: string; wrangler?: Record<string, any> } = {}
 ) {
-  const root = mkdtempSync(join(tmpdir(), "fastnode-cf-wrangler-"));
+  const root = mkdtempSync(join(tmpdir(), "nitro-cf-wrangler-"));
   return {
     root,
-    fastnode: {
+    nitro: {
       options: {
         static: overrides.static ?? false,
         baseURL: "/",
@@ -51,9 +51,9 @@ describe("writeWranglerConfig (cloudflare-module)", () => {
   });
 
   it("emits main and ASSETS binding for a normal (non-static) build", async () => {
-    const { root, fastnode } = createFastnodeStub({ static: false });
+    const { root, nitro } = createNitroStub({ static: false });
     cleanup.push(root);
-    await writeWranglerConfig(fastnode, "module");
+    await writeWranglerConfig(nitro, "module");
     const config = JSON.parse(readFileSync(join(root, ".output/server/wrangler.json"), "utf8"));
     expect(config.main).toBe("index.mjs");
     expect(config.assets).toEqual({ binding: "ASSETS", directory: "../public" });
@@ -63,16 +63,79 @@ describe("writeWranglerConfig (cloudflare-module)", () => {
 
   it("omits main, ASSETS binding and module bundling rules for a static build", async () => {
     // Regression test for nuxt/nuxt#34186 — `nuxt generate` (which sets
-    // `fastnode.options.static = true`) targeting cloudflare_module previously
+    // `nitro.options.static = true`) targeting cloudflare_module previously
     // wrote a wrangler.json pointing at a non-existent index.mjs.
-    const { root, fastnode } = createFastnodeStub({ static: true });
+    const { root, nitro } = createNitroStub({ static: true });
     cleanup.push(root);
-    await writeWranglerConfig(fastnode, "module");
+    await writeWranglerConfig(nitro, "module");
     const config = JSON.parse(readFileSync(join(root, ".output/server/wrangler.json"), "utf8"));
     expect(config.main).toBeUndefined();
     expect(config.assets).toEqual({ directory: "../public" });
     expect(config.no_bundle).toBeUndefined();
     expect(config.rules).toBeUndefined();
+  });
+
+  it("merges bindings with the same name from config and the wrangler file", async () => {
+    const { root, nitro } = createNitroStub({
+      wrangler: {
+        d1_databases: [{ binding: "DB", database_name: "app", database_id: "from-config" }],
+        kv_namespaces: [{ binding: "KV", id: "kv-config" }],
+      },
+    });
+    cleanup.push(root);
+    writeFileSync(
+      join(root, "wrangler.json"),
+      JSON.stringify({
+        d1_databases: [
+          { binding: "DB", database_id: "from-file", migrations_dir: "migrations" },
+          { binding: "OTHER", database_id: "other" },
+        ],
+        kv_namespaces: [{ binding: "KV", id: "kv-file" }],
+        env: { staging: { d1_databases: [{ binding: "DB", database_id: "staging" }] } },
+      })
+    );
+    await writeWranglerConfig(nitro, "module");
+    const config = JSON.parse(readFileSync(join(root, ".output/server/wrangler.json"), "utf8"));
+    expect(config.d1_databases).toEqual([
+      {
+        binding: "DB",
+        database_name: "app",
+        database_id: "from-config",
+        migrations_dir: "migrations",
+      },
+      { binding: "OTHER", database_id: "other" },
+    ]);
+    expect(config.kv_namespaces).toEqual([{ binding: "KV", id: "kv-config" }]);
+    expect(config.env.staging.d1_databases).toEqual([{ binding: "DB", database_id: "staging" }]);
+  });
+
+  it("reads a wrangler.jsonc with comments and trailing commas", async () => {
+    const { root, nitro } = createNitroStub();
+    cleanup.push(root);
+    writeFileSync(
+      join(root, "wrangler.jsonc"),
+      `{
+  // Worker name
+  "name": "my-worker",
+  "vars": { "A": "1", },
+}`
+    );
+    await writeWranglerConfig(nitro, "module");
+    const config = JSON.parse(readFileSync(join(root, ".output/server/wrangler.json"), "utf8"));
+    expect(config.name).toBe("my-worker");
+    expect(config.vars).toEqual({ A: "1" });
+  });
+
+  it("generates a valid worker name from a scoped package name", async () => {
+    const { root, nitro } = createNitroStub();
+    cleanup.push(root);
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "@acme/my-app" }));
+    mkdirSync(join(root, ".git"));
+    writeFileSync(join(root, ".git/config"), "[core]\n");
+    writeFileSync(join(root, "wrangler.json"), "{}");
+    await writeWranglerConfig(nitro, "module");
+    const config = JSON.parse(readFileSync(join(root, ".output/server/wrangler.json"), "utf8"));
+    expect(config.name).toBe("acme-my-app");
   });
 
   it.each([
@@ -85,9 +148,9 @@ describe("writeWranglerConfig (cloudflare-module)", () => {
   ])(
     "uses the required Node.js compatibility flags for compatibility date %s",
     async (compatibilityDate, expected) => {
-      const { root, fastnode } = createFastnodeStub({ compatibilityDate });
+      const { root, nitro } = createNitroStub({ compatibilityDate });
       cleanup.push(root);
-      await writeWranglerConfig(fastnode, "module");
+      await writeWranglerConfig(nitro, "module");
       const config = JSON.parse(readFileSync(join(root, ".output/server/wrangler.json"), "utf8"));
       expect(config.compatibility_flags).toEqual(expected);
     }
@@ -171,7 +234,7 @@ describe("writeWranglerConfig override warnings", () => {
     ctx?: Record<string, any>;
     warns: false | "file" | "context";
   }[])("reports assets $title correctly", async (input) => {
-    const { root, fastnode } = createFastnodeStub({
+    const { root, nitro } = createNitroStub({
       static: input.static,
       wrangler: input.ctx && { assets: input.ctx },
     });
@@ -179,12 +242,12 @@ describe("writeWranglerConfig override warnings", () => {
     if (input.file) {
       writeFileSync(join(root, "wrangler.json"), JSON.stringify({ assets: input.file }));
     }
-    await writeWranglerConfig(fastnode, "module");
+    await writeWranglerConfig(nitro, "module");
     const config = JSON.parse(readFileSync(join(root, ".output/server/wrangler.json"), "utf8"));
     expect(resolve(root, ".output/server", config.assets.directory)).toBe(
       resolve(root, ".output/public")
     );
-    const message = fastnode.logger.warn.mock.calls
+    const message = nitro.logger.warn.mock.calls
       .map(([message]: [string]) => message)
       .find((message: string) => message.includes("Wrangler config `assets`"));
     expect(Boolean(message)).toBe(Boolean(input.warns));
@@ -197,10 +260,10 @@ describe("writeWranglerConfig override warnings", () => {
   });
 
   it("separates the context source from the key in other override warnings", async () => {
-    const { root, fastnode } = createFastnodeStub({ wrangler: { main: "./custom.mjs" } });
+    const { root, nitro } = createNitroStub({ wrangler: { main: "./custom.mjs" } });
     cleanup.push(root);
-    await writeWranglerConfig(fastnode, "module");
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    await writeWranglerConfig(nitro, "module");
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       "[cloudflare] Wrangler config `main` set by config or modules is overridden and will be ignored."
     );
   });

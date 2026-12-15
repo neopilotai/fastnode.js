@@ -1,4 +1,4 @@
-import { definePlugin } from "fastnode";
+import { definePlugin } from "nitro";
 
 export default definePlugin((app) => {
   app.hooks.hook("response", (res, event) => {

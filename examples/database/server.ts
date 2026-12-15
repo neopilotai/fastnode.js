@@ -1,5 +1,5 @@
-import { defineHandler } from "fastnode";
-import { useDatabase } from "fastnode/database";
+import { defineHandler } from "nitro";
+import { useDatabase } from "nitro/database";
 
 export default defineHandler(async () => {
   const db = useDatabase();

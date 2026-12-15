@@ -12,16 +12,6 @@ icon: i-lucide-radio
 
 ::code-tree{defaultValue="routes/_ws.ts" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
-
-export default defineConfig({
-  serverDir: "./",
-  renderer: { static: true },
-  features: { websocket: true },
-});
-```
-
 ```html [index.html]
 <html lang="en" data-theme="dark">
   <head>
@@ -195,15 +185,25 @@ export default defineConfig({
 `
 ```
 
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
+
+export default defineConfig({
+  serverDir: "./",
+  renderer: { static: true },
+  features: { websocket: true },
+});
+```
+
 ```json [package.json]
 {
   "type": "module",
   "scripts": {
-    "dev": "fastnode dev",
-    "build": "fastnode build"
+    "dev": "nitro dev",
+    "build": "nitro build"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
@@ -211,19 +211,19 @@ export default defineConfig({
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig"
+  "extends": "nitro/tsconfig"
 }
 ```
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ```ts [routes/_ws.ts]
-import { defineWebSocketHandler } from "fastnode";
+import { defineWebSocketHandler } from "nitro";
 
 export default defineWebSocketHandler({
   open(peer) {
@@ -262,7 +262,7 @@ This example implements a simple chat room using WebSockets. Clients connect, se
 Create a WebSocket route using `defineWebSocketHandler`.
 
 ```ts [routes/_ws.ts]
-import { defineWebSocketHandler } from "fastnode";
+import { defineWebSocketHandler } from "nitro";
 
 export default defineWebSocketHandler({
   open(peer) {

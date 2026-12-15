@@ -1,6 +1,6 @@
 import type { HTTPError, HTTPMethod, HTTPEvent, HTTPHandler } from "h3";
 import type { PresetName } from "../presets/index.ts";
-import type { OperationObject, OpenAPI3, Extensable } from "../types/openapi-ts.ts";
+import type { OperationObject, OpenAPI3, Extensible } from "../types/openapi-ts.ts";
 
 type MaybeArray<T> = T | T[];
 
@@ -8,15 +8,15 @@ type MaybeArray<T> = T | T[];
  * Route-level metadata attached to event handlers.
  *
  * @experimental
- * @see https://fastnode.khulnasoft.com/docs/routing
+ * @see https://nitro.build/docs/routing
  */
-export interface FastnodeRouteMeta {
+export interface NitroRouteMeta {
   openAPI?: OperationObject & {
-    $global?: Pick<OpenAPI3, "components"> & Extensable;
+    $global?: Pick<OpenAPI3, "components"> & Extensible;
   };
 }
 
-interface FastnodeHandlerCommon {
+interface NitroHandlerCommon {
   /**
    * HTTP pathname pattern to match.
    *
@@ -37,7 +37,7 @@ interface FastnodeHandlerCommon {
   /**
    * Route metadata (e.g. OpenAPI operation info).
    */
-  meta?: FastnodeRouteMeta;
+  meta?: NitroRouteMeta;
 }
 
 /**
@@ -52,12 +52,19 @@ export type EventHandlerFormat = "web" | "node";
  * Event handler registration for build-time bundling.
  *
  * Handlers are file references that the bundler imports and transforms.
- * For runtime-only handlers in development, use {@link FastnodeDevEventHandler}.
+ * For runtime-only handlers in development, use {@link NitroDevEventHandler}.
  *
- * @see https://fastnode.khulnasoft.com/config/routing#handlers
- * @see https://fastnode.khulnasoft.com/docs/routing
+ * @see https://nitro.build/config/routing#handlers
+ * @see https://nitro.build/docs/routing
  */
-export interface FastnodeEventHandler extends FastnodeHandlerCommon {
+export interface NitroEventHandler extends NitroHandlerCommon {
+  /**
+   * Match only WebSocket upgrade requests, so the route can share its path with an HTTP handler.
+   *
+   * The handler should be defined with `defineWebSocketHandler()`. Takes precedence over `method`.
+   */
+  ws?: boolean;
+
   /**
    * Use lazy loading to import handler.
    */
@@ -76,6 +83,22 @@ export interface FastnodeEventHandler extends FastnodeHandlerCommon {
   format?: EventHandlerFormat;
 
   /**
+   * Whether a `GET` handler also answers `HEAD` requests (the response body is dropped).
+   *
+   * Set to `false` for a `GET` handler that should not run for `HEAD`, such as one with
+   * side effects or an expensive response (a stream, a long-poll, ...). `HEAD` requests then
+   * fall through to other matching routes, or to `405 Method Not Allowed` with an `Allow` header.
+   *
+   * On a `GET` middleware, `false` does not run it for `HEAD` requests.
+   *
+   * Has no effect on handlers for other methods. A `HEAD` handler with the same route
+   * pattern always takes precedence.
+   *
+   * @default true
+   */
+  head?: boolean;
+
+  /**
    * Environments to include and bundle this handler.
    *
    * @example
@@ -90,12 +113,12 @@ export interface FastnodeEventHandler extends FastnodeHandlerCommon {
 /**
  * Development-only event handler with an inline handler function.
  *
- * These handlers are available only during `fastnode dev` and are not
+ * These handlers are available only during `nitro dev` and are not
  * included in production builds.
  *
- * @see https://fastnode.khulnasoft.com/config/routing#devhandlers
+ * @see https://nitro.build/config/routing#devhandlers
  */
-export interface FastnodeDevEventHandler extends FastnodeHandlerCommon {
+export interface NitroDevEventHandler extends NitroHandlerCommon {
   /**
    * Event handler function.
    */
@@ -110,9 +133,9 @@ type MaybePromise<T> = T | Promise<T>;
  * Receives the error, the H3 event, and a helper object containing the
  * `defaultHandler` for fallback rendering.
  *
- * @see https://fastnode.khulnasoft.com/config/routing#errorhandler
+ * @see https://nitro.build/config/routing#errorhandler
  */
-export type FastnodeErrorHandler = (
+export type NitroErrorHandler = (
   error: HTTPError,
   event: HTTPEvent,
   _: {

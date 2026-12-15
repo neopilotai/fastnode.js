@@ -1,10 +1,12 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { request } from "node:http";
 import { execa } from "execa";
 import { getRandomPort } from "get-port-please";
 import { resolve } from "pathe";
 import { isBun, isWindows } from "std-env";
 import { describe, expect, it } from "vitest";
-import { setupTest, startServer, testFastnode } from "../tests.ts";
+import { setupTest, startServer, testNitro } from "../tests.ts";
 import { testCloseHook } from "./_close-hook.ts";
 import { testListenError } from "./_listen-error.ts";
 import { testUnixSocket } from "./_unix-socket.ts";
@@ -15,10 +17,10 @@ import { waitForServer } from "./_wait-for-server.ts";
 
 const presetFixturesDir = resolve(import.meta.dirname, "fixtures");
 
-describe("fastnode:preset:node-middleware", async () => {
+describe("nitro:preset:node-middleware", async () => {
   const ctx = await setupTest("node-middleware");
 
-  testFastnode(ctx, async () => {
+  testNitro(ctx, async () => {
     const entryPath = resolve(ctx.outDir, "server/index.mjs");
     const { middleware } = await import(entryPath);
 
@@ -46,21 +48,42 @@ describe("fastnode:preset:node-middleware", async () => {
 
   it("should trace externals", () => {
     const serverNodeModules = resolve(ctx.outDir, "server/node_modules");
-    expect(existsSync(resolve(serverNodeModules, "@fixture/fastnode-utils/extra.mjs"))).toBe(true);
-    // required from a bundled CommonJS package (https://github.com/khulnasoft/fastnode/issues/4093)
-    expect(existsSync(resolve(serverNodeModules, "@fixture/fastnode-native-mock/index.js"))).toBe(
+    expect(existsSync(resolve(serverNodeModules, "@fixture/nitro-utils/extra.mjs"))).toBe(true);
+    // required from a bundled CommonJS package (https://github.com/nitrojs/nitro/issues/4093)
+    expect(existsSync(resolve(serverNodeModules, "@fixture/nitro-native-mock/index.js"))).toBe(
       true
     );
   });
+
+  it("writes the entry chunk as server entry of the build info", async () => {
+    const buildInfo = JSON.parse(await readFile(resolve(ctx.outDir, "nitro.json"), "utf8"));
+    expect(buildInfo.serverEntry).toBe("server/index.mjs");
+  });
+
+  // Bun names chunks itself (`_chunks/[name]-[hash].mjs`)
+  it.skipIf(process.env.NITRO_BUILDER === "bun")("names chunks by their modules", () => {
+    const serverDir = resolve(ctx.outDir, "server");
+    for (const file of [
+      "_routes/api/echo.mjs",
+      "_tasks/test.mjs",
+      "_libs/unstorage.mjs",
+      "_wasm/sum.mjs",
+    ]) {
+      expect(existsSync(resolve(serverDir, file)), file).toBe(true);
+    }
+  });
 });
 
-describe("fastnode:preset:node-server", async () => {
+describe("nitro:preset:node-server", async () => {
   const ctx = await setupTest("node-server", {
     config: {
       features: { websocket: true },
       handlers: [
         { route: "/_ws", handler: resolve(presetFixturesDir, "websocket.ts") },
         { route: "/_ws-protocol", handler: resolve(presetFixturesDir, "websocket-protocol.ts") },
+        { route: "/_ws-denied", handler: resolve(presetFixturesDir, "websocket-denied.ts") },
+        { route: "/_ws-flag/**", ws: true, handler: resolve(presetFixturesDir, "websocket.ts") },
+        { route: "/_ws-flag/http", handler: resolve(presetFixturesDir, "http.ts") },
       ],
     },
   });
@@ -69,7 +92,7 @@ describe("fastnode:preset:node-server", async () => {
     skip(isBun);
     const port = await getRandomPort();
     const child = execa(process.execPath, [resolve(ctx.outDir, "server/index.mjs")], {
-      env: { FASTNODE_PORT: String(port), FASTNODE_HOST: "127.0.0.1" },
+      env: { NITRO_PORT: String(port), NITRO_HOST: "127.0.0.1" },
       stdio: process.env.TEST_DEBUG ? "inherit" : "ignore",
       reject: false,
     });
@@ -94,7 +117,7 @@ describe("fastnode:preset:node-server", async () => {
     async () => {
       const port = await getRandomPort();
       const child = execa(process.execPath, [resolve(ctx.outDir, "server/index.mjs")], {
-        env: { FASTNODE_PORT: String(port), FASTNODE_HOST: "127.0.0.1" },
+        env: { NITRO_PORT: String(port), NITRO_HOST: "127.0.0.1" },
         stdio: process.env.TEST_DEBUG ? "inherit" : "ignore",
         reject: false,
       });
@@ -114,6 +137,58 @@ describe("fastnode:preset:node-server", async () => {
     40_000
   );
 
+  // #5052: upgrades to routes without WebSocket hooks must be rejected, not opened with no-op hooks
+  it.skipIf(isBun)(
+    "rejects WebSocket upgrades on routes without WebSocket hooks",
+    async () => {
+      const port = await getRandomPort();
+      const child = execa(process.execPath, [resolve(ctx.outDir, "server/index.mjs")], {
+        env: { NITRO_PORT: String(port), NITRO_HOST: "127.0.0.1" },
+        stdio: process.env.TEST_DEBUG ? "inherit" : "ignore",
+        reject: false,
+      });
+      try {
+        await waitForServer(`http://127.0.0.1:${port}/`, child.nodeChildProcess);
+        expect(await upgradeStatus(port, "/_ws")).toBe(101);
+        expect(await upgradeStatus(port, "/api/hello")).toBe(200);
+        expect(await upgradeStatus(port, "/_does-not-exist")).toBe(404);
+        expect(await upgradeStatus(port, "/_ws-denied")).toBe(403);
+      } finally {
+        child.kill("SIGKILL");
+      }
+    },
+    40_000
+  );
+
+  it.skipIf(isBun || typeof WebSocket !== "function")(
+    "matches WebSocket routes (`.ws` and `ws: true`) for upgrade requests only",
+    async () => {
+      const port = await getRandomPort();
+      const child = execa(process.execPath, [resolve(ctx.outDir, "server/index.mjs")], {
+        env: { NITRO_PORT: String(port), NITRO_HOST: "127.0.0.1" },
+        stdio: process.env.TEST_DEBUG ? "inherit" : "ignore",
+        reject: false,
+      });
+      try {
+        await waitForServer(`http://127.0.0.1:${port}/`, child.nodeChildProcess);
+        await expect(firstMessage(`ws://127.0.0.1:${port}/ws-shared`)).resolves.toBe("ws");
+        expect(await fetch(`http://127.0.0.1:${port}/ws-shared`).then((r) => r.text())).toBe(
+          "http"
+        );
+        await expect(firstMessage(`ws://127.0.0.1:${port}/_ws-flag/x`)).resolves.toBe("ready");
+        expect((await fetch(`http://127.0.0.1:${port}/_ws-flag/x`)).status).toBe(404);
+        // A more specific method-agnostic route does not hide the WebSocket route
+        await expect(firstMessage(`ws://127.0.0.1:${port}/_ws-flag/http`)).resolves.toBe("ready");
+        expect(await fetch(`http://127.0.0.1:${port}/_ws-flag/http`).then((r) => r.text())).toBe(
+          "http"
+        );
+      } finally {
+        child.kill("SIGKILL");
+      }
+    },
+    40_000
+  );
+
   if (!isBun) {
     testCloseHook(ctx, { command: process.execPath, args: (entry) => [entry] });
     testUnixSocket(ctx, { command: process.execPath, args: (entry) => [entry] });
@@ -121,7 +196,7 @@ describe("fastnode:preset:node-server", async () => {
   }
 });
 
-describe("fastnode:preset:node-cluster", async () => {
+describe("nitro:preset:node-cluster", async () => {
   const ctx = await setupTest("node-cluster");
 
   // Signals sent to the primary (`index.mjs`) must be forwarded to workers, and the
@@ -129,7 +204,7 @@ describe("fastnode:preset:node-cluster", async () => {
   testCloseHook(ctx, {
     command: process.execPath,
     args: (entry) => [entry],
-    env: { FASTNODE_CLUSTER_WORKERS: "2" },
+    env: { NITRO_CLUSTER_WORKERS: "2" },
     exitCode: 0,
   });
 
@@ -139,9 +214,9 @@ describe("fastnode:preset:node-cluster", async () => {
       const port = await getRandomPort();
       const child = execa(process.execPath, [resolve(ctx.outDir, "server/index.mjs")], {
         env: {
-          FASTNODE_CLUSTER_WORKERS: "1",
-          FASTNODE_PORT: String(port),
-          FASTNODE_HOST: "127.0.0.1",
+          NITRO_CLUSTER_WORKERS: "1",
+          NITRO_PORT: String(port),
+          NITRO_HOST: "127.0.0.1",
         },
         extendEnv: false,
         reject: false,
@@ -169,13 +244,13 @@ describe("fastnode:preset:node-cluster", async () => {
   testUnixSocket(ctx, {
     command: process.execPath,
     args: (entry) => [entry],
-    env: { FASTNODE_CLUSTER_WORKERS: "2" },
+    env: { NITRO_CLUSTER_WORKERS: "2" },
   });
 
   testListenError(ctx, {
     command: process.execPath,
     args: (entry) => [entry],
-    env: { FASTNODE_CLUSTER_WORKERS: "2" },
+    env: { NITRO_CLUSTER_WORKERS: "2" },
     skip: isBun,
   });
 });
@@ -191,6 +266,58 @@ function negotiateProtocol(url: string, protocols: string[]): Promise<string> {
     ws.addEventListener("open", () => {
       clearTimeout(timer);
       resolve(ws.protocol);
+      ws.close();
+    });
+    ws.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error("WebSocket handshake failed"));
+    });
+  });
+}
+
+// Sends a WebSocket upgrade request and resolves with the response status (101 when upgraded).
+function upgradeStatus(port: number, path: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const req = request({
+      host: "127.0.0.1",
+      port,
+      path,
+      // The server closes the connection after a non-101 response, without `connection: close`
+      agent: false,
+      headers: {
+        connection: "Upgrade",
+        upgrade: "websocket",
+        "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "sec-websocket-version": "13",
+      },
+    });
+    req.setTimeout(5000, () =>
+      req.destroy(new Error("Timed out waiting for the upgrade response"))
+    );
+    req.on("upgrade", (res, socket) => {
+      socket.destroy();
+      resolve(res.statusCode!);
+    });
+    req.on("response", (res) => {
+      res.resume();
+      resolve(res.statusCode!);
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+// Opens a connection and resolves with the first message sent by the server.
+function firstMessage(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    const timer = setTimeout(() => {
+      ws.close();
+      reject(new Error("Timed out waiting for a WebSocket message"));
+    }, 5000);
+    ws.addEventListener("message", (event) => {
+      clearTimeout(timer);
+      resolve(String(event.data));
       ws.close();
     });
     ws.addEventListener("error", () => {

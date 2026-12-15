@@ -1,16 +1,17 @@
-import type { Fastnode, FastnodeBuildInfo, WorkerAddress } from "fastnode/types";
+import type { Nitro, NitroBuildInfo, WorkerAddress } from "nitro/types";
 import { resolveModulePath } from "exsolve";
 import { join, relative, resolve } from "pathe";
-import { version as fastnodeVersion } from "#fastnode/meta";
+import { version as nitroVersion } from "#nitro/meta";
 import { presetsWithConfig } from "../presets/_types.gen.ts";
 import { writeFile } from "../utils/fs.ts";
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { RolldownOutput } from "rolldown";
 import type { RollupOutput } from "rollup";
 import { BUILD_EXTENSIONS } from "./_extensions.ts";
 
-const FASTNODE_WELLKNOWN_DIR = "node_modules/.fastnode";
+const NITRO_WELLKNOWN_DIR = "node_modules/.nitro";
 
 export interface GetBuildInfoOptions {
   /** Project root directory used to locate the last build output. */
@@ -23,7 +24,7 @@ export async function getBuildInfo(
   opts: GetBuildInfoOptions
 ): Promise<
   | { outputDir?: undefined; buildInfo?: undefined }
-  | { outputDir: string; buildInfo?: FastnodeBuildInfo }
+  | { outputDir: string; buildInfo?: NitroBuildInfo }
 > {
   const rootDir = resolve(opts.rootDir || ".");
   const outputDir = opts.outputDir
@@ -37,9 +38,9 @@ export async function getBuildInfo(
     return {};
   }
 
-  const buildInfo = (await readFile(resolve(outputDir, "fastnode.json"), "utf8")
+  const buildInfo = (await readFile(resolve(outputDir, "nitro.json"), "utf8")
     .then(JSON.parse)
-    .catch(() => undefined)) as FastnodeBuildInfo | undefined;
+    .catch(() => undefined)) as NitroBuildInfo | undefined;
 
   return {
     outputDir,
@@ -48,7 +49,7 @@ export async function getBuildInfo(
 }
 
 export async function findLastBuildDir(root: string): Promise<string> {
-  const lastBuildLink = join(root, FASTNODE_WELLKNOWN_DIR, "last-build.json");
+  const lastBuildLink = join(root, NITRO_WELLKNOWN_DIR, "last-build.json");
   const outputDir = await readFile(lastBuildLink, "utf8")
     .then(JSON.parse)
     .then((data) => resolve(lastBuildLink, data.outputDir || "../../../.output"))
@@ -57,84 +58,86 @@ export async function findLastBuildDir(root: string): Promise<string> {
 }
 
 export async function writeBuildInfo(
-  fastnode: Fastnode,
+  nitro: Nitro,
   output: RolldownOutput | RollupOutput | undefined
-): Promise<FastnodeBuildInfo> {
-  const serverEntryName = resolveFastnodeServerEntry(fastnode, output);
+): Promise<NitroBuildInfo> {
+  const serverEntryName = resolveNitroServerEntry(nitro, output);
 
-  const buildInfoPath = resolve(fastnode.options.output.dir, "fastnode.json");
-  const buildInfo: FastnodeBuildInfo = {
+  const buildInfoPath = resolve(nitro.options.output.dir, "nitro.json");
+  const buildInfo: NitroBuildInfo = {
     date: new Date().toJSON(),
-    preset: fastnode.options.preset,
-    envName: fastnode.options.envName,
-    framework: fastnode.options.framework,
+    preset: nitro.options.preset,
+    envName: nitro.options.envName,
+    framework: nitro.options.framework,
     versions: {
-      fastnode: fastnodeVersion,
+      nitro: nitroVersion,
     },
     serverEntry: serverEntryName
-      ? relative(
-          fastnode.options.output.dir,
-          join(fastnode.options.output.serverDir, serverEntryName)
-        )
+      ? relative(nitro.options.output.dir, join(nitro.options.output.serverDir, serverEntryName))
       : undefined,
     publicDir: relative(
-      fastnode.options.output.dir,
-      resolve(fastnode.options.output.dir, fastnode.options.output.publicDir)
+      nitro.options.output.dir,
+      resolve(nitro.options.output.dir, nitro.options.output.publicDir)
     ),
     commands: {
-      preview: fastnode.options.commands.preview,
+      preview: nitro.options.commands.preview,
       deploy:
-        typeof fastnode.options.commands.deploy === "string"
-          ? fastnode.options.commands.deploy
+        typeof nitro.options.commands.deploy === "string"
+          ? nitro.options.commands.deploy
           : undefined,
     },
     config: {
-      ...Object.fromEntries(presetsWithConfig.map((key) => [key, fastnode.options[key]])),
+      ...Object.fromEntries(presetsWithConfig.map((key) => [key, nitro.options[key]])),
     },
   };
 
-  await writeFile(buildInfoPath, JSON.stringify(buildInfo, null, 2), true);
+  await writeFile(buildInfoPath, JSON.stringify(buildInfo, null, 2), nitro.logger);
 
-  const lastBuild = join(fastnode.options.rootDir, FASTNODE_WELLKNOWN_DIR, "last-build.json");
+  const lastBuild = join(nitro.options.rootDir, NITRO_WELLKNOWN_DIR, "last-build.json");
   await mkdir(dirname(lastBuild), { recursive: true });
   await writeFile(
     lastBuild,
     JSON.stringify({
-      outputDir: relative(lastBuild, fastnode.options.output.dir),
+      outputDir: relative(lastBuild, nitro.options.output.dir),
     })
   );
   return buildInfo;
 }
 
 export async function writeDevBuildInfo(
-  fastnode: Fastnode,
+  nitro: Nitro,
   dev: { workerAddress?: WorkerAddress; url?: string }
 ): Promise<void> {
-  const buildInfoPath = join(fastnode.options.rootDir, FASTNODE_WELLKNOWN_DIR, "fastnode.dev.json");
-  const buildInfo: FastnodeBuildInfo = {
+  const buildInfoPath = join(nitro.options.rootDir, NITRO_WELLKNOWN_DIR, "nitro.dev.json");
+  const buildInfo: NitroBuildInfo = {
     date: new Date().toJSON(),
-    preset: fastnode.options.preset,
-    envName: fastnode.options.envName,
-    framework: fastnode.options.framework,
+    preset: nitro.options.preset,
+    envName: nitro.options.envName,
+    framework: nitro.options.framework,
     versions: {
-      fastnode: fastnodeVersion,
+      nitro: nitroVersion,
     },
     dev: {
       pid: process.pid,
       ...dev,
     },
   };
-  await writeFile(buildInfoPath, JSON.stringify(buildInfo, null, 2));
+  // Atomically, so that CLI commands (`nitro fetch`) never read a partial file
+  const tmpPath = `${buildInfoPath}.${randomBytes(4).toString("hex")}.tmp`;
+  try {
+    await writeFile(tmpPath, JSON.stringify(buildInfo, null, 2));
+    await rename(tmpPath, buildInfoPath);
+  } catch (error) {
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 /** Build info of the dev server of the project, if its process is still running. */
-export async function getDevBuildInfo(rootDir: string): Promise<FastnodeBuildInfo | undefined> {
-  const buildInfo = (await readFile(
-    join(rootDir, FASTNODE_WELLKNOWN_DIR, "fastnode.dev.json"),
-    "utf8"
-  )
+export async function getDevBuildInfo(rootDir: string): Promise<NitroBuildInfo | undefined> {
+  const buildInfo = (await readFile(join(rootDir, NITRO_WELLKNOWN_DIR, "nitro.dev.json"), "utf8")
     .then(JSON.parse)
-    .catch(() => undefined)) as FastnodeBuildInfo | undefined;
+    .catch(() => undefined)) as NitroBuildInfo | undefined;
   if (!buildInfo?.dev?.pid) {
     return;
   }
@@ -146,29 +149,27 @@ export async function getDevBuildInfo(rootDir: string): Promise<FastnodeBuildInf
   return buildInfo;
 }
 
-function resolveFastnodeServerEntry(
-  fastnode: Fastnode,
+function resolveNitroServerEntry(
+  nitro: Nitro,
   output: RolldownOutput | RollupOutput | undefined
 ): string | undefined {
   const entries = output?.output.filter((item) => item.type === "chunk" && item.isEntry) ?? [];
   if (entries.length < 2) {
     return entries[0]?.fileName;
   }
-  const fastnodeEntry = resolve(
-    (!fastnode.options.entry.startsWith("#") &&
-      resolveModulePath(fastnode.options.entry, { try: true, extensions: BUILD_EXTENSIONS })) ||
-      fastnode.options.entry
+  const nitroEntry = resolve(
+    (!nitro.options.entry.startsWith("#") &&
+      resolveModulePath(nitro.options.entry, { try: true, extensions: BUILD_EXTENSIONS })) ||
+      nitro.options.entry
   );
   const match = entries.find(
     (item) =>
-      item.type === "chunk" &&
-      !!item.facadeModuleId &&
-      resolve(item.facadeModuleId) === fastnodeEntry
+      item.type === "chunk" && !!item.facadeModuleId && resolve(item.facadeModuleId) === nitroEntry
   );
   if (!match) {
-    fastnode.logger.warn(
-      `Could not find the output chunk for Fastnode entry \`${fastnode.options.entry}\`. Using \`${entries[0]!.fileName}\` as server entry.`
+    nitro.logger.warn(
+      `Could not find the output chunk for Nitro entry \`${nitro.options.entry}\`. Using \`${entries[0].fileName}\` as server entry.`
     );
   }
-  return (match || entries[0]!).fileName;
+  return (match || entries[0]).fileName;
 }

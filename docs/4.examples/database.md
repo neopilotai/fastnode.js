@@ -12,8 +12,8 @@ icon: i-lucide-database
 
 ::code-tree{defaultValue="server.ts" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({
   experimental: {
@@ -30,22 +30,22 @@ export default defineConfig({
 {
   "type": "module",
   "scripts": {
-    "dev": "fastnode dev",
-    "build": "fastnode build"
+    "dev": "nitro dev",
+    "build": "nitro build"
   },
   "dependencies": {
     "db0": "^0.4.2"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
 ```
 
 ```ts [server.ts]
-import { defineHandler } from "fastnode";
-import { useDatabase } from "fastnode/database";
+import { defineHandler } from "nitro";
+import { useDatabase } from "nitro/database";
 
 export default defineHandler(async () => {
   const db = useDatabase();
@@ -69,20 +69,20 @@ export default defineHandler(async () => {
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig"
+  "extends": "nitro/tsconfig"
 }
 ```
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ```ts [tasks/db/migrate.ts]
-import { defineTask } from "fastnode/task";
-import { useDatabase } from "fastnode/database";
+import { defineTask } from "nitro/task";
+import { useDatabase } from "nitro/database";
 
 export default defineTask({
   meta: {
@@ -110,13 +110,13 @@ export default defineTask({
 
 <!-- automd:file src="../../examples/database/README.md" -->
 
-Fastnode provides a built-in database layer that uses SQL template literals for safe, parameterized queries. This example creates a users table, inserts a record, and queries it back.
+Nitro provides a built-in database layer that uses SQL template literals for safe, parameterized queries. This example creates a users table, inserts a record, and queries it back.
 
 ## Querying the Database
 
 ```ts [server.ts]
-import { defineHandler } from "fastnode";
-import { useDatabase } from "fastnode/database";
+import { defineHandler } from "nitro";
+import { useDatabase } from "nitro/database";
 
 export default defineHandler(async () => {
   const db = useDatabase();
@@ -142,11 +142,11 @@ Retrieve the database instance using `useDatabase()`. The database can be querie
 
 ## Running Migrations with Tasks
 
-Fastnode tasks let you run operations outside of request handlers. For database migrations, create a task file in `tasks/` and run it via the CLI. This keeps schema changes separate from your application code.
+Nitro tasks let you run operations outside of request handlers. For database migrations, create a task file in `tasks/` and run it via the CLI. This keeps schema changes separate from your application code.
 
 ```ts [tasks/db/migrate.ts]
-import { defineTask } from "fastnode/task";
-import { useDatabase } from "fastnode/database";
+import { defineTask } from "nitro/task";
+import { useDatabase } from "nitro/database";
 
 export default defineTask({
   meta: {

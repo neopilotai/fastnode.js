@@ -1,4 +1,4 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import type { WranglerConfig, CloudflarePagesRoutes } from "./types.ts";
 import { existsSync } from "node:fs";
 import { readFile, rename } from "node:fs/promises";
@@ -6,7 +6,7 @@ import { relative, dirname, extname } from "node:path";
 import { writeFile } from "../_utils/fs.ts";
 import { parseTOML, parseJSONC } from "confbox";
 import { readGitConfig, readPackageJSON, findNearestFile } from "pkg-types";
-import { defu } from "defu";
+import { createDefu, defu } from "defu";
 import { glob } from "tinyglobby";
 import { join, resolve } from "pathe";
 import {
@@ -18,15 +18,23 @@ import {
 } from "ufo";
 import { unenvCfNodeCompat } from "./unenv/preset.ts";
 import { getPublicAssetCorsHeaders } from "../_utils/cors.ts";
-import { hasHeaders, routeToSplat, skipUnsupportedRoute, sortRoutes } from "../_utils/routes.ts";
+import {
+  findShadowedRoute,
+  hasHeaders,
+  isSplatExpressible,
+  parseRouteKey,
+  routeToSplat,
+  skipUnsupportedRoute,
+  sortRoutes,
+} from "../_utils/routes.ts";
 import { extendEnv } from "../../build/env.ts";
 
-// https://github.com/khulnasoft/fastnode/issues/4527
+// https://github.com/nitrojs/nitro/issues/4527
 const NODEJS_COMPAT_SUPPORTED_FROM_DATE = "2024-09-23";
 const NODEJS_COMPAT_DEFAULT_ON_DATE = "2026-08-04";
 
-export async function writeCFRoutes(fastnode: Fastnode) {
-  const _cfPagesConfig = fastnode.options.cloudflare?.pages || {};
+export async function writeCFRoutes(nitro: Nitro) {
+  const _cfPagesConfig = nitro.options.cloudflare?.pages || {};
   const routes: CloudflarePagesRoutes = {
     version: _cfPagesConfig.routes?.version || 1,
     include: _cfPagesConfig.routes?.include || ["/*"],
@@ -35,9 +43,9 @@ export async function writeCFRoutes(fastnode: Fastnode) {
 
   const writeRoutes = () =>
     writeFile(
-      resolve(fastnode.options.output.dir, "_routes.json"),
+      resolve(nitro.options.output.dir, "_routes.json"),
       JSON.stringify(routes, undefined, 2),
-      true
+      nitro.logger
     );
 
   if (_cfPagesConfig.defaultRoutes === false) {
@@ -46,7 +54,7 @@ export async function writeCFRoutes(fastnode: Fastnode) {
   }
 
   // Exclude public assets from hitting the worker
-  const explicitPublicAssets = fastnode.options.publicAssets.filter((dir, index, array) => {
+  const explicitPublicAssets = nitro.options.publicAssets.filter((dir, index, array) => {
     if (dir.fallthrough || !dir.baseURL) {
       return false;
     }
@@ -63,19 +71,19 @@ export async function writeCFRoutes(fastnode: Fastnode) {
   // Explicit prefixes
   routes.exclude!.push(
     ...explicitPublicAssets
-      .map((asset) => joinURL(fastnode.options.baseURL, asset.baseURL || "/", "*"))
+      .map((asset) => joinURL(nitro.options.baseURL, asset.baseURL || "/", "*"))
       .sort(comparePaths)
   );
 
   // Unprefixed assets
   const publicAssetFiles = await glob("**", {
-    cwd: fastnode.options.output.dir,
+    cwd: nitro.options.output.dir,
     absolute: false,
     dot: true,
     ignore: [
       "_worker.js",
       "_worker.js.map",
-      "fastnode.json",
+      "nitro.json",
       ...routes.exclude!.map((path) => withoutLeadingSlash(path.replace(/\/\*$/, "/**"))),
     ],
   });
@@ -106,29 +114,26 @@ function comparePaths(a: string, b: string) {
  * the static assets directory, where Cloudflare reads it on Workers. With a baseURL, the user's own
  * `_headers` is copied under it in the public dir, so it is moved from there.
  */
-export async function writeCFHeaders(fastnode: Fastnode, outdir: "public" | "output" | "assets") {
+export async function writeCFHeaders(nitro: Nitro, outdir: "public" | "output" | "assets") {
   const headersPath = join(
     outdir === "assets"
-      ? getCFAssetsDir(fastnode)
+      ? getCFAssetsDir(nitro)
       : outdir === "public"
-        ? fastnode.options.output.publicDir
-        : fastnode.options.output.dir,
+        ? nitro.options.output.publicDir
+        : nitro.options.output.dir,
     "_headers"
   );
   const userHeadersPath =
-    outdir === "assets" ? join(fastnode.options.output.publicDir, "_headers") : headersPath;
+    outdir === "assets" ? join(nitro.options.output.publicDir, "_headers") : headersPath;
   const contents = [];
 
-  for (const path of sortRoutes(Object.keys(fastnode.options.routeRules))) {
-    const routeRules = fastnode.options.routeRules[path]!;
-    if (
-      !hasHeaders(routeRules) ||
-      skipUnsupportedRoute(fastnode, { route: path, file: "_headers" })
-    ) {
+  for (const path of sortRoutes(Object.keys(nitro.options.routeRules))) {
+    const routeRules = nitro.options.routeRules[path];
+    if (!hasHeaders(routeRules) || skipUnsupportedRoute(nitro, { route: path, file: "_headers" })) {
       continue;
     }
     const headers = [
-      joinURL(fastnode.options.baseURL, routeToSplat(path)),
+      joinURL(nitro.options.baseURL, routeToSplat(path)),
       ...Object.entries({ ...routeRules.headers }).map(
         ([header, value]) => `  ${header}: ${value}`
       ),
@@ -140,10 +145,10 @@ export async function writeCFHeaders(fastnode: Fastnode, outdir: "public" | "out
   const headersFile = existsSync(userHeadersPath)
     ? await readFile(userHeadersPath, "utf8")
     : undefined;
-  for (const { base, headers } of getPublicAssetCorsHeaders(fastnode, { headersFile })) {
+  for (const { base, headers } of getPublicAssetCorsHeaders(nitro, { headersFile })) {
     contents.push(
       [
-        joinURL(fastnode.options.baseURL, base, "*"),
+        joinURL(nitro.options.baseURL, base, "*"),
         ...Object.entries(headers).map(([header, value]) => `  ${header}: ${value}`),
       ].join("\n")
     );
@@ -154,57 +159,77 @@ export async function writeCFHeaders(fastnode: Fastnode, outdir: "public" | "out
       await rename(userHeadersPath, headersPath);
     }
     if (/^\/\* /m.test(headersFile)) {
-      fastnode.logger.info(
-        "Not adding Fastnode fallback to `_headers` (as an existing fallback was found)."
+      nitro.logger.info(
+        "Not adding Nitro fallback to `_headers` (as an existing fallback was found)."
       );
       return;
     }
-    fastnode.logger.info("Adding Fastnode fallback to `_headers` to handle all unmatched routes.");
+    nitro.logger.info("Adding Nitro fallback to `_headers` to handle all unmatched routes.");
     contents.unshift(headersFile);
   }
 
-  await writeFile(headersPath, contents.join("\n"), true);
+  await writeFile(headersPath, contents.join("\n"), nitro.logger);
 }
 
 /**
  * Move the user's `_redirects` to the root of the static assets directory, where Cloudflare reads
  * it on Workers (with a baseURL, it is copied under it in the public dir).
  */
-export async function moveCFRedirects(fastnode: Fastnode) {
-  const source = join(fastnode.options.output.publicDir, "_redirects");
-  const target = join(getCFAssetsDir(fastnode), "_redirects");
+export async function moveCFRedirects(nitro: Nitro) {
+  const source = join(nitro.options.output.publicDir, "_redirects");
+  const target = join(getCFAssetsDir(nitro), "_redirects");
   if (source !== target && existsSync(source)) {
     await rename(source, target);
   }
 }
 
 /** Root of the static assets directory: the public dir without its baseURL suffix. */
-export function getCFAssetsDir(fastnode: Fastnode): string {
-  const publicDir = withoutTrailingSlash(fastnode.options.output.publicDir);
-  const base = withoutTrailingSlash(fastnode.options.baseURL);
+export function getCFAssetsDir(nitro: Nitro): string {
+  const publicDir = withoutTrailingSlash(nitro.options.output.publicDir);
+  const base = withoutTrailingSlash(nitro.options.baseURL);
   return base && publicDir.endsWith(base) ? publicDir.slice(0, -base.length) : publicDir;
 }
 
-export async function writeCFPagesRedirects(fastnode: Fastnode) {
-  const redirectsPath = join(fastnode.options.output.dir, "_redirects");
-  const staticFallback = existsSync(join(fastnode.options.output.publicDir, "404.html"))
-    ? `${joinURL(fastnode.options.baseURL, "/*")} ${joinURL(fastnode.options.baseURL, "/404.html")} 404`
+export async function writeCFPagesRedirects(nitro: Nitro) {
+  const redirectsPath = join(nitro.options.output.dir, "_redirects");
+  const staticFallback = existsSync(join(nitro.options.output.publicDir, "404.html"))
+    ? `${joinURL(nitro.options.baseURL, "/*")} ${joinURL(nitro.options.baseURL, "/404.html")} 404`
     : "";
   const contents: string[] = [];
 
   // Most specific first, as the first matching rule wins
-  const routes = sortRoutes(Object.keys(fastnode.options.routeRules));
-  const redirects = routes.filter((key) => fastnode.options.routeRules[key]!.redirect);
+  const routes = sortRoutes(Object.keys(nitro.options.routeRules));
+  const redirects = routes.filter((key) => nitro.options.routeRules[key].redirect);
+  const writtenRedirects = redirects.filter((key) => isWritableRoute(key));
   for (const key of routes) {
-    const redirect = fastnode.options.routeRules[key]!.redirect;
+    const redirect = nitro.options.routeRules[key].redirect;
+    if (redirect === false) {
+      // Cloudflare also applies `_redirects` to static files, and a splat rule cannot
+      // exclude a path: rewrite an opted out path to itself, so that it matches first.
+      // A single-segment `*` is left out, as a `_redirects` splat matches any depth.
+      if (
+        isWritableRoute(key) &&
+        !parseRouteKey(key).path.split("/").includes("*") &&
+        writtenRedirects.some((route) => findShadowedRoute(route, [key]))
+      ) {
+        const from = joinURL(nitro.options.baseURL, routeToSplat(key));
+        // A `/**` route also matches its base path, which a `/*` splat does not
+        if (from.endsWith("/*") && from !== "/*") {
+          const base = from.slice(0, -2);
+          contents.push(`${base}\t${base}\t200`);
+        }
+        contents.push(`${from}\t${from.replace("*", ":splat")}\t200`);
+      }
+      continue;
+    }
     if (
       !redirect ||
-      skipUnsupportedRoute(fastnode, { route: key, file: "_redirects", routes: redirects })
+      skipUnsupportedRoute(nitro, { route: key, file: "_redirects", routes: redirects })
     ) {
       continue;
     }
     const code = redirect.status;
-    const from = joinURL(fastnode.options.baseURL, routeToSplat(key));
+    const from = joinURL(nitro.options.baseURL, routeToSplat(key));
     const to = redirect.to.replaceAll("**", ":splat");
     contents.push(`${from}\t${to}\t${code}`);
   }
@@ -213,43 +238,44 @@ export async function writeCFPagesRedirects(fastnode: Fastnode) {
   if (existsSync(redirectsPath)) {
     const currentRedirects = await readFile(redirectsPath, "utf8");
     if (/^\/\* /m.test(currentRedirects)) {
-      fastnode.logger.info(
-        "Not adding Fastnode fallback to `_redirects` (as an existing fallback was found)."
+      nitro.logger.info(
+        "Not adding Nitro fallback to `_redirects` (as an existing fallback was found)."
       );
       return;
     }
-    fastnode.logger.info(
-      "Adding Fastnode fallback to `_redirects` to handle all unmatched routes."
-    );
+    nitro.logger.info("Adding Nitro fallback to `_redirects` to handle all unmatched routes.");
     contents.unshift(currentRedirects);
   }
 
-  await writeFile(redirectsPath, contents.join("\n"), true);
+  await writeFile(redirectsPath, contents.join("\n"), nitro.logger);
 }
 
-export async function enableNodeCompat(fastnode: Fastnode) {
-  fastnode.options.cloudflare ??= {};
+export async function enableNodeCompat(nitro: Nitro) {
+  nitro.options.cloudflare ??= {};
 
-  fastnode.options.cloudflare.deployConfig ??= true;
-  fastnode.options.cloudflare.nodeCompat ??= true;
-  if (fastnode.options.cloudflare.nodeCompat) {
-    fastnode.options.rolldownConfig ??= {};
-    fastnode.options.rolldownConfig.platform ??= "node";
-    extendEnv(fastnode, unenvCfNodeCompat);
+  nitro.options.cloudflare.deployConfig ??= true;
+  nitro.options.cloudflare.nodeCompat ??= true;
+  if (nitro.options.cloudflare.nodeCompat) {
+    nitro.options.rolldownConfig ??= {};
+    nitro.options.rolldownConfig.platform ??= "node";
+    extendEnv(nitro, unenvCfNodeCompat);
   }
 }
 
+// Wrangler accepts comments and trailing commas in both JSON formats
+const parseWranglerJSON = (text: string) => parseJSONC(text, { allowTrailingComma: true });
+
 const extensionParsers = {
-  ".json": parseJSONC,
-  ".jsonc": parseJSONC,
+  ".json": parseWranglerJSON,
+  ".jsonc": parseWranglerJSON,
   ".toml": parseTOML,
 } as const;
 
 export async function readWranglerConfig(
-  fastnode: Fastnode
+  nitro: Nitro
 ): Promise<{ configPath?: string; config?: WranglerConfig }> {
   const configPath = await findNearestFile(["wrangler.json", "wrangler.jsonc", "wrangler.toml"], {
-    startingFrom: fastnode.options.rootDir,
+    startingFrom: nitro.options.rootDir,
   }).catch(() => undefined);
   if (!configPath) {
     return {};
@@ -265,14 +291,14 @@ export async function readWranglerConfig(
 }
 
 // https://developers.cloudflare.com/workers/wrangler/configuration/#generated-wrangler-configuration
-export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" | "module") {
+export async function writeWranglerConfig(nitro: Nitro, cfTarget: "pages" | "module") {
   // Skip if not enabled
-  if (!fastnode.options.cloudflare?.deployConfig) {
+  if (!nitro.options.cloudflare?.deployConfig) {
     return;
   }
 
   // Compute path to generated wrangler.json
-  const wranglerConfigDir = fastnode.options.output.serverDir;
+  const wranglerConfigDir = nitro.options.output.serverDir;
   const wranglerConfigPath = join(wranglerConfigDir, "wrangler.json");
 
   // Default configs
@@ -283,28 +309,28 @@ export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" 
 
   // Compatibility date
   defaults.compatibility_date =
-    fastnode.options.compatibilityDate.cloudflare || fastnode.options.compatibilityDate.default;
+    nitro.options.compatibilityDate.cloudflare || nitro.options.compatibilityDate.default;
 
   if (cfTarget === "pages") {
     // Pages
-    overrides.pages_build_output_dir = relative(wranglerConfigDir, fastnode.options.output.dir);
+    overrides.pages_build_output_dir = relative(wranglerConfigDir, nitro.options.output.dir);
   } else {
     // Modules
     const assetsDirectory = relative(
       wranglerConfigDir,
       resolve(
-        fastnode.options.output.publicDir,
-        "../".repeat(fastnode.options.baseURL.split("/").filter(Boolean).length)
+        nitro.options.output.publicDir,
+        "../".repeat(nitro.options.baseURL.split("/").filter(Boolean).length)
       )
     );
-    if (fastnode.options.static) {
+    if (nitro.options.static) {
       // No worker script is emitted; `main` and `assets.binding` only apply
       // when there is one. https://developers.cloudflare.com/workers/static-assets/
       overrides.assets = { directory: assetsDirectory };
     } else {
       overrides.main = relative(
         wranglerConfigDir,
-        join(fastnode.options.output.serverDir, "index.mjs")
+        join(nitro.options.output.serverDir, "index.mjs")
       );
       overrides.assets = {
         binding: "ASSETS",
@@ -314,17 +340,16 @@ export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" 
   }
 
   // Read user config
-  const { configPath: userConfigPath, config: userConfig = {} } =
-    await readWranglerConfig(fastnode);
+  const { configPath: userConfigPath, config: userConfig = {} } = await readWranglerConfig(nitro);
 
-  // Fastnode context config (from frameworks and modules)
-  const ctxConfig = fastnode.options.cloudflare?.wrangler || {};
+  // Nitro context config (from frameworks and modules)
+  const ctxConfig = nitro.options.cloudflare?.wrangler || {};
 
   // `main` can point to the server entry, so `wrangler types` can type Durable Object bindings
   const mainIsServerEntry =
     !!userConfig.main &&
-    !!fastnode.options.serverEntry &&
-    resolve(dirname(userConfigPath!), userConfig.main) === fastnode.options.serverEntry.handler;
+    !!nitro.options.serverEntry &&
+    resolve(dirname(userConfigPath!), userConfig.main) === nitro.options.serverEntry.handler;
 
   // Validate and warn about overrides
   for (const key in overrides) {
@@ -335,7 +360,7 @@ export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" 
     if (key === "assets") {
       conflict = findAssetsConflict(overrides.assets!, ctxConfig.assets, userConfig.assets, {
         generatedDir: wranglerConfigDir,
-        userDir: userConfigPath ? dirname(userConfigPath) : fastnode.options.rootDir,
+        userDir: userConfigPath ? dirname(userConfigPath) : nitro.options.rootDir,
       });
     } else if (key in ctxConfig) {
       conflict = "ctx";
@@ -343,25 +368,30 @@ export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" 
       conflict = "user";
     }
     if (conflict) {
-      fastnode.logger.warn(
+      nitro.logger.warn(
         `[cloudflare] Wrangler config \`${key}\`${conflict === "ctx" ? " set by config or modules" : ""} is overridden and will be ignored.`
       );
     }
   }
 
   // (first argument takes precedence)
-  const wranglerConfig = defu(overrides, ctxConfig, userConfig, defaults) as WranglerConfig;
+  const wranglerConfig = mergeWranglerConfig(
+    overrides,
+    ctxConfig,
+    userConfig,
+    defaults
+  ) as WranglerConfig;
 
   // Name is required
   if (!wranglerConfig.name) {
-    wranglerConfig.name = await generateWorkerName(fastnode)!;
-    fastnode.logger.info(`Using auto generated worker name: \`${wranglerConfig.name}\``);
+    wranglerConfig.name = await generateWorkerName(nitro)!;
+    nitro.logger.info(`Using auto generated worker name: \`${wranglerConfig.name}\``);
   }
 
   // Compatibility flags
   wranglerConfig.compatibility_flags ??= [];
   if (
-    fastnode.options.cloudflare?.nodeCompat &&
+    nitro.options.cloudflare?.nodeCompat &&
     wranglerConfig.compatibility_date &&
     wranglerConfig.compatibility_date >= NODEJS_COMPAT_SUPPORTED_FROM_DATE &&
     wranglerConfig.compatibility_date < NODEJS_COMPAT_DEFAULT_ON_DATE &&
@@ -370,7 +400,7 @@ export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" 
     wranglerConfig.compatibility_flags.push("nodejs_compat");
   }
 
-  if (cfTarget === "module" && !fastnode.options.static) {
+  if (cfTarget === "module" && !nitro.options.static) {
     // Avoid double bundling
     if (wranglerConfig.no_bundle === undefined) {
       wranglerConfig.no_bundle = true;
@@ -386,13 +416,13 @@ export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" 
     }
   }
 
-  // Fastnode Tasks cron triggers
+  // Nitro Tasks cron triggers
   if (
-    fastnode.options.experimental.tasks &&
-    Object.keys(fastnode.options.scheduledTasks || {}).length > 0 &&
+    nitro.options.experimental.tasks &&
+    Object.keys(nitro.options.scheduledTasks || {}).length > 0 &&
     cfTarget !== "pages"
   ) {
-    const schedules = Object.keys(fastnode.options.scheduledTasks!);
+    const schedules = Object.keys(nitro.options.scheduledTasks!);
     wranglerConfig.triggers = defu(wranglerConfig.triggers, { crons: [] });
     const existingCrons = new Set(wranglerConfig.triggers!.crons);
     for (const schedule of schedules) {
@@ -403,30 +433,50 @@ export async function writeWranglerConfig(fastnode: Fastnode, cfTarget: "pages" 
   }
 
   // Write wrangler.json
-  await writeFile(wranglerConfigPath, JSON.stringify(wranglerConfig, null, 2), true);
+  await writeFile(wranglerConfigPath, JSON.stringify(wranglerConfig, null, 2), nitro.logger);
 
-  const configPath = join(fastnode.options.rootDir, ".wrangler/deploy/config.json");
+  const configPath = join(nitro.options.rootDir, ".wrangler/deploy/config.json");
 
   await writeFile(
     configPath,
     JSON.stringify({
       configPath: relative(dirname(configPath), wranglerConfigPath),
     }),
-    true
+    nitro.logger
   );
 }
 
-async function generateWorkerName(fastnode: Fastnode) {
-  const gitConfig = await readGitConfig(fastnode.options.rootDir).catch(() => undefined);
+// Wrangler rejects two bindings with the same name, so binding lists are merged by
+// `binding` instead of concatenated: the first source's entry wins and the others fill its missing fields.
+const mergeWranglerConfig = createDefu((target, key, value) => {
+  const current = target[key];
+  if (!Array.isArray(value) || !Array.isArray(current)) {
+    return false;
+  }
+  if (![...value, ...current].every((entry) => typeof entry?.binding === "string")) {
+    return false;
+  }
+  const merged = new Map<string, Record<string, unknown>>();
+  for (const entry of [...value, ...current]) {
+    const existing = merged.get(entry.binding);
+    merged.set(entry.binding, existing ? defu(existing, entry) : entry);
+  }
+  target[key] = [...merged.values()] as typeof current;
+  return true;
+});
+
+async function generateWorkerName(nitro: Nitro) {
+  const gitConfig = await readGitConfig(nitro.options.rootDir).catch(() => undefined);
   const gitRepo = gitConfig?.remote?.origin?.url
     ?.replace(/\.git$/, "")
     .match(/[/:]([^/]+\/[^/]+)$/)?.[1];
-  const pkgJSON = await readPackageJSON(fastnode.options.rootDir).catch(() => undefined);
+  const pkgJSON = await readPackageJSON(nitro.options.rootDir).catch(() => undefined);
   const pkgName = pkgJSON?.name;
-  const subpath = relative(fastnode.options.workspaceDir, fastnode.options.rootDir);
+  const subpath = relative(nitro.options.workspaceDir, nitro.options.rootDir);
   return `${gitRepo || pkgName}/${subpath}`
     .toLowerCase()
     .replace(/[^a-zA-Z0-9-]/g, "-")
+    .replace(/^-+/, "")
     .replace(/-$/, "");
 }
 
@@ -461,5 +511,11 @@ function findAssetsConflict(
       return source;
     }
   }
-  return undefined;
+}
+
+// Whether a route rule can be written to `_redirects`: without a method, in a
+// path syntax that the file can express (see `skipUnsupportedRoute()`)
+function isWritableRoute(route: string): boolean {
+  const { path, methods } = parseRouteKey(route);
+  return !methods && isSplatExpressible(path, { file: "_redirects" });
 }

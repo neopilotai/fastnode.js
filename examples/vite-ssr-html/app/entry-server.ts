@@ -1,4 +1,4 @@
-import { fetch } from "fastnode";
+import { fetch } from "nitro";
 
 export default {
   async fetch() {

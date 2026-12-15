@@ -1,3 +1,3 @@
-import { defineHandler } from "fastnode";
+import { defineHandler } from "nitro";
 
-export default defineHandler(() => "<h1>Hello Fastnode!</h1>");
+export default defineHandler(() => "<h1>Hello Nitro!</h1>");

@@ -1,5 +1,5 @@
 {
-  "name": "fastnode-playground",
+  "name": "nitro-playground",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "fastnode": "link:..",
+    "nitro": "link:..",
     "vite": "latest"
   }
 }

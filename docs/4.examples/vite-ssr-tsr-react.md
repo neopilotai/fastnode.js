@@ -6,7 +6,7 @@ icon: i-simple-icons-tanstack
 
 # SSR with TanStack Router
 
-> Client-side routing with TanStack Router in Fastnode using Vite.
+> Client-side routing with TanStack Router in Nitro using Vite.
 
 <!-- automd:ui-code-tree src="../../examples/vite-ssr-tsr-react" default="src/main.tsx" ignore="README.md,GUIDE.md" expandAll -->
 
@@ -18,7 +18,7 @@ icon: i-simple-icons-tanstack
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fastnode + TanStack Router + React</title>
+    <title>Nitro + TanStack Router + React</title>
   </head>
 
   <body>
@@ -37,13 +37,13 @@ icon: i-simple-icons-tanstack
     "preview": "vite preview"
   },
   "devDependencies": {
-    "@tanstack/react-router": "^1.170.46",
-    "@tanstack/react-router-devtools": "^1.167.2",
-    "@tanstack/router-plugin": "^1.168.48",
-    "@types/react": "^19.3.0",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-router-devtools": "^1.167.5",
+    "@tanstack/router-plugin": "^1.170.1",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "fastnode": "latest",
+    "@vitejs/plugin-react": "^6.3.1",
+    "nitro": "latest",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vite": "latest"
@@ -53,7 +53,7 @@ icon: i-simple-icons-tanstack
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig",
+  "extends": "nitro/tsconfig",
   "compilerOptions": {
     "baseUrl": ".",
     "jsx": "react-jsx",
@@ -66,12 +66,12 @@ icon: i-simple-icons-tanstack
 
 ```js [vite.config.mjs]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 
 export default defineConfig({
-  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), fastnode()],
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), nitro()],
 });
 ```
 
@@ -314,27 +314,27 @@ function Index() {
 
 <!-- automd:file src="../../examples/vite-ssr-tsr-react/README.md" -->
 
-Set up TanStack Router with React, Vite, and Fastnode. This setup provides file-based routing with type-safe navigation and automatic code splitting.
+Set up TanStack Router with React, Vite, and Nitro. This setup provides file-based routing with type-safe navigation and automatic code splitting.
 
 ## Overview
 
-1. Add the Fastnode Vite plugin to your Vite config
+1. Add the Nitro Vite plugin to your Vite config
 2. Create an HTML template with your app entry
 3. Create a main entry that initializes the router
 4. Define routes using file-based routing
 
 ## 1. Configure Vite
 
-Add the Fastnode, React, and TanStack Router plugins to your Vite config:
+Add the Nitro, React, and TanStack Router plugins to your Vite config:
 
 ```js [vite.config.mjs]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 
 export default defineConfig({
-  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), fastnode()],
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), nitro()],
 });
 ```
 
@@ -350,7 +350,7 @@ Create an HTML file that serves as your app shell:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fastnode + TanStack Router + React</title>
+    <title>Nitro + TanStack Router + React</title>
   </head>
 
   <body>

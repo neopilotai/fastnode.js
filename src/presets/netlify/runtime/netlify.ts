@@ -1,16 +1,18 @@
-import "#fastnode/virtual/polyfills";
-import { useFastnodeApp } from "fastnode/app";
+import "#nitro/virtual/polyfills";
+import { useNitroApp } from "nitro/app";
+import type { Context } from "@netlify/functions";
 import type { ServerRequest } from "srvx";
 
-const fastnodeApp = useFastnodeApp();
+const nitroApp = useNitroApp();
 
 const ONE_YEAR_IN_SECONDS = 365 * 24 * 60 * 60;
 
-const handler = async (req: ServerRequest): Promise<Response> => {
+const handler = async (req: ServerRequest, context?: Context): Promise<Response> => {
   req.runtime ??= { name: "netlify" };
+  req.waitUntil ??= context?.waitUntil?.bind(context);
   req.ip ??= req.headers.get("x-nf-client-connection-ip") || undefined;
 
-  const response = await fastnodeApp.fetch(req);
+  const response = await nitroApp.fetch(req);
 
   const isr = req.context?.routeRules?.isr;
   if (isr) {
@@ -20,10 +22,12 @@ const handler = async (req: ServerRequest): Promise<Response> => {
     if (!response.headers.has("Cache-Control")) {
       response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
     }
-    response.headers.set(
-      "Netlify-CDN-Cache-Control",
-      `public, max-age=${maxAge}, ${revalidateDirective}, durable`
-    );
+    if (!response.headers.has("Netlify-CDN-Cache-Control")) {
+      response.headers.set(
+        "Netlify-CDN-Cache-Control",
+        `public, max-age=${maxAge}, ${revalidateDirective}, durable`
+      );
+    }
   }
 
   return response;

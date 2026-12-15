@@ -1,34 +1,34 @@
-import type { Fastnode } from "fastnode/types";
-import { build, createDevServer, createFastnode } from "fastnode/builder";
+import type { Nitro } from "nitro/types";
+import { build, createDevServer, createNitro } from "nitro/builder";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { execa } from "execa";
 import { join } from "pathe";
 import { isWindows } from "std-env";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const cli = fileURLToPath(new URL("../../dist/cli/index.mjs", import.meta.url));
 
 // Without `buildPlugins`, the server runs in the CLI process (self runner), else in a worker
-describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
+describe.each(["self", "worker"])("nitro fetch (%s runner)", (runner) => {
   let dir: string;
-  const fastnode = (args: string[], input?: string) =>
+  const nitro = (args: string[], input?: string) =>
     execa("node", [cli, ...args, "--dir", dir], { reject: false, input, stripFinalNewline: false });
 
   beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), "fastnode-fetch-"));
+    dir = await mkdtemp(join(tmpdir(), "nitro-fetch-"));
     const buildPlugins =
       runner === "worker" ? `[{ name: "test", transform: async () => {} }]` : "[]";
     await writeFile(
-      join(dir, "fastnode.config.mjs"),
+      join(dir, "nitro.config.mjs"),
       `export default { serverDir: "./", buildPlugins: ${buildPlugins} };`
     );
     await mkdir(join(dir, "routes"));
     await mkdir(join(dir, "plugins"));
     await writeFile(
       join(dir, "plugins/close.ts"),
-      `export default (fastnodeApp) => fastnodeApp.hooks.hook("close", () => console.log("close hook"));`
+      `export default (nitroApp) => nitroApp.hooks.hook("close", () => console.log("close hook"));`
     );
     await writeFile(
       join(dir, "routes/index.ts"),
@@ -79,7 +79,7 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
   });
 
   it("prints the body to stdout and the logs to stderr", async () => {
-    const res = await fastnode(["fetch", "/"]);
+    const res = await nitro(["fetch", "/"]);
     expect(res.exitCode).toBe(0);
     expect(res.stdout).toBe(`{"hello":"world"}`);
     expect(res.stderr).toContain("server log");
@@ -87,7 +87,7 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
   });
 
   it("serves public assets and includes the headers with `-i`", async () => {
-    const res = await fastnode(["curl", "-i", "/hello.txt"]);
+    const res = await nitro(["curl", "-i", "/hello.txt"]);
     expect(res.exitCode).toBe(0);
     expect(res.stdout).toMatch(/^HTTP\/1\.1 200 OK\r\n/);
     expect(res.stdout).toContain("content-type: text/plain");
@@ -95,26 +95,26 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
   });
 
   it("does not follow redirects", async () => {
-    const res = await fastnode(["curl", "-i", "/redirect"]);
+    const res = await nitro(["curl", "-i", "/redirect"]);
     expect(res.exitCode).toBe(0);
     expect(res.stdout).toMatch(/^HTTP\/1\.1 302 /);
     expect(res.stdout).toContain("location: /");
   });
 
   it("prints only the headers with `-I`, and the request too with `-v`", async () => {
-    const head = await fastnode(["fetch", "-I", "/hello.txt"]);
+    const head = await nitro(["fetch", "-I", "/hello.txt"]);
     expect(head.stdout).toMatch(/^HTTP\/1\.1 200 OK\r\n[^]*\r\n\r\n$/);
-    const endless = await fastnode(["fetch", "-I", "-X", "GET", "/endless"]);
+    const endless = await nitro(["fetch", "-I", "-X", "GET", "/endless"]);
     expect(endless.exitCode).toBe(0);
     expect(endless.stdout).toMatch(/^HTTP\/1\.1 200 OK\r\n(?:.+\r\n)*\r\n$/);
-    const verbose = await fastnode(["fetch", "-v", "/hello.txt"]);
+    const verbose = await nitro(["fetch", "-v", "/hello.txt"]);
     expect(verbose.stdout).toBe("static asset");
     expect(verbose.stderr).toContain("> GET /hello.txt HTTP/1.1\n> host: localhost\n");
     expect(verbose.stderr).toContain("< HTTP/1.1 200 OK\n");
   });
 
   it("sends the request body and headers, with the URL host", async () => {
-    const json = await fastnode([
+    const json = await nitro([
       "fetch",
       "/echo",
       "--json",
@@ -129,22 +129,22 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
       headers: { "content-type": "application/json", "x-a": "1, 2" },
       body: '{"a":1}',
     });
-    const stdin = await fastnode(["fetch", "http://example.com/echo?x=1", "-d", "@-"], "a=1");
+    const stdin = await nitro(["fetch", "http://example.com/echo?x=1", "-d", "@-"], "a=1");
     expect(JSON.parse(stdin.stdout)).toMatchObject({
       url: "http://example.com/echo?x=1",
       headers: { host: "example.com" },
       body: "a=1",
     });
-    const host = await fastnode(["fetch", "http://example.com/echo", "-H", "host: other"]);
+    const host = await nitro(["fetch", "http://example.com/echo", "-H", "host: other"]);
     expect(JSON.parse(host.stdout)).toMatchObject({ headers: { host: "other" } });
   });
 
   it("writes the output to a file with `-o`", async () => {
     const file = join(dir, "out.txt");
-    expect((await fastnode(["fetch", "-o", file, "/hello.txt"])).exitCode).toBe(0);
+    expect((await nitro(["fetch", "-o", file, "/hello.txt"])).exitCode).toBe(0);
     expect(await readFile(file, "utf8")).toBe("static asset");
     for (const args of [["/empty"], ["-I", "/hello.txt"]]) {
-      const res = await fastnode(["fetch", "-o", join(dir, "missing/out.txt"), ...args]);
+      const res = await nitro(["fetch", "-o", join(dir, "missing/out.txt"), ...args]);
       expect(res.exitCode).toBe(23);
       expect(res.stderr).toContain("ENOENT");
       expect(res.stderr).not.toContain("uncaught");
@@ -152,7 +152,7 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
   });
 
   it("streams the response", async () => {
-    const subprocess = fastnode(["fetch", "/stream"]);
+    const subprocess = nitro(["fetch", "/stream"]);
     const firstChunk = new Promise((resolve) => subprocess.stdout.once("data", resolve));
     const res = await subprocess;
     expect(String(await firstChunk)).toBe("a");
@@ -161,7 +161,7 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
   });
 
   it("stops quietly when stdout is closed", async () => {
-    const subprocess = fastnode(["fetch", "/endless"]);
+    const subprocess = nitro(["fetch", "/endless"]);
     subprocess.stdout.once("data", () => subprocess.stdout.destroy());
     const res = await subprocess;
     expect(res.exitCode).toBe(23);
@@ -171,7 +171,7 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
 
   // Signals can not be sent to a process on Windows (it is terminated)
   it.skipIf(isWindows)("stops on `SIGINT`", async () => {
-    const subprocess = fastnode(["fetch", "/endless"]);
+    const subprocess = nitro(["fetch", "/endless"]);
     subprocess.stdout.once("data", () => subprocess.kill("SIGINT"));
     const res = await subprocess;
     expect(res.exitCode).toBe(130);
@@ -180,36 +180,36 @@ describe.each(["self", "worker"])("fastnode fetch (%s runner)", (runner) => {
   });
 
   it("fails on error statuses, still printing the body", async () => {
-    const res = await fastnode(["fetch", "/missing"]);
+    const res = await nitro(["fetch", "/missing"]);
     expect(res.exitCode).toBe(22);
     expect(JSON.parse(res.stdout)).toMatchObject({ status: 404 });
     expect(res.stderr).toContain("returned error: 404");
-    const silent = await fastnode(["fetch", "-s", "/missing"]);
+    const silent = await nitro(["fetch", "-s", "/missing"]);
     expect(silent.exitCode).toBe(22);
     expect(silent.stderr).not.toContain("returned error");
   });
 
   it("fails on invalid arguments", async () => {
-    const res = await fastnode(["fetch", "-L", "/"]);
+    const res = await nitro(["fetch", "-L", "/"]);
     expect(res.exitCode).toBe(2);
     expect(res.stderr).toContain("-L");
-    const silent = await fastnode(["fetch", "-s", "-d", "@missing.txt", "/"]);
+    const silent = await nitro(["fetch", "-s", "-d", "@missing.txt", "/"]);
     expect(silent.exitCode).toBe(2);
     expect(silent.stderr).toBe("");
   });
 });
 
-describe("fastnode fetch (running dev server)", () => {
+describe("nitro fetch (running dev server)", () => {
   let dir: string;
-  let fastnode: Fastnode;
+  let nitro: Nitro;
   let devURL: string;
   const fetchCLI = (args: string[]) =>
     execa("node", [cli, "fetch", ...args, "--dir", dir], { reject: false });
 
   beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), "fastnode-fetch-dev-"));
+    dir = await mkdtemp(join(tmpdir(), "nitro-fetch-dev-"));
     await writeFile(
-      join(dir, "fastnode.config.mjs"),
+      join(dir, "nitro.config.mjs"),
       `export default { builder: false, serverDir: "./" };`
     );
     await mkdir(join(dir, "routes"));
@@ -224,19 +224,27 @@ describe("fastnode fetch (running dev server)", () => {
   });
 
   async function startDevServer(envName?: string) {
-    fastnode = await createFastnode({ rootDir: dir, dev: true }, { c12: { envName } });
-    const server = createDevServer(fastnode).listen({ port: 0, hostname: "127.0.0.1" });
+    nitro = await createNitro({ rootDir: dir, dev: true }, { c12: { envName } });
+    const server = createDevServer(nitro).listen({ port: 0, hostname: "127.0.0.1" });
     await server.ready();
     devURL = server.url!;
     const ready = new Promise<void>((resolve) =>
-      fastnode.hooks.hookOnce("dev:reload", () => resolve())
+      nitro.hooks.hookOnce("dev:reload", () => resolve())
     );
-    await build(fastnode);
+    await build(nitro);
     await ready;
+    // The dev info is written in the background (slowly on Windows): until then, the CLI reads the previous server's
+    await vi.waitFor(
+      async () => {
+        const info = await readFile(join(dir, "node_modules/.nitro/nitro.dev.json"), "utf8");
+        expect(JSON.parse(info).dev).toMatchObject({ url: devURL });
+      },
+      { timeout: 10_000, interval: 50 }
+    );
   }
 
   afterAll(async () => {
-    await fastnode?.close();
+    await nitro?.close();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -259,7 +267,7 @@ describe("fastnode fetch (running dev server)", () => {
   });
 
   it("starts a server once the dev server is closed", async () => {
-    await fastnode.close();
+    await nitro.close();
     const res = await fetchCLI(["/mode"]);
     expect(res.exitCode).toBe(0);
     expect(JSON.parse(res.stdout)).toMatchObject({ dev: false });

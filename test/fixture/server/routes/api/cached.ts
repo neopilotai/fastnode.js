@@ -1,4 +1,4 @@
-import { defineCachedHandler } from "fastnode/cache";
+import { defineCachedHandler } from "nitro/cache";
 
 export default defineCachedHandler(
   (event) => {

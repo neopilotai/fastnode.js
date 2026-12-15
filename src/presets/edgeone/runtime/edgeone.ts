@@ -1,9 +1,9 @@
-import "#fastnode/virtual/polyfills";
+import "#nitro/virtual/polyfills";
 import { NodeRequest } from "srvx/node";
-import { useFastnodeApp } from "fastnode/app";
+import { useNitroApp } from "nitro/app";
 import type { IncomingMessage } from "node:http";
 
-const fastnodeApp = useFastnodeApp();
+const nitroApp = useNitroApp();
 
 interface EdgeOneRequest extends IncomingMessage {
   url: string;
@@ -15,5 +15,5 @@ interface EdgeOneRequest extends IncomingMessage {
 export default async function handle(req: EdgeOneRequest) {
   // Use srvx NodeRequest to convert Node.js request to Web Request
   const request = new NodeRequest({ req });
-  return fastnodeApp.fetch(request);
+  return nitroApp.fetch(request);
 }

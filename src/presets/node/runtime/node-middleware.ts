@@ -1,14 +1,14 @@
-import "#fastnode/virtual/polyfills";
+import "#nitro/virtual/polyfills";
 import { toNodeHandler } from "srvx/node";
 import wsAdapter from "crossws/adapters/node";
 
-import { useFastnodeApp } from "fastnode/app";
-import { startScheduleRunner } from "#fastnode/runtime/task";
-import { resolveWebsocketHooks } from "#fastnode/runtime/app";
+import { useNitroApp } from "nitro/app";
+import { startScheduleRunner } from "#nitro/runtime/task";
+import { resolveWebsocketHooks } from "#nitro/runtime/app";
 
-const fastnodeApp = useFastnodeApp();
+const nitroApp = useNitroApp();
 
-export const middleware = toNodeHandler(fastnodeApp.fetch);
+export const middleware = toNodeHandler(nitroApp.fetch);
 
 const ws = import.meta._websocket ? wsAdapter({ resolve: resolveWebsocketHooks }) : undefined;
 

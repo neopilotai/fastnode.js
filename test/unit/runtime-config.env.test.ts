@@ -1,18 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { applyEnv } from "../../src/runtime/internal/runtime-config.ts";
+const virtualRuntimeConfig = vi.hoisted(() => ({ runtimeConfig: {} as Record<string, any> }));
+
+vi.mock("#nitro/virtual/runtime-config", () => virtualRuntimeConfig);
+
+import { applyEnv, useRuntimeConfig } from "../../src/runtime/internal/runtime-config.ts";
 
 describe("env utils", () => {
   describe("applyEnv", () => {
     const tests = [
       {
         config: { a: "1", b: "2" },
-        env: { FASTNODE_A: "123" },
+        env: { NITRO_A: "123" },
         expected: { a: "123", b: "2" },
       },
       {
         config: { feature: { options: { option1: "original", option2: 123 } } },
-        env: { FASTNODE_FEATURE_OPTIONS_OPTION1: "env" },
+        env: { NITRO_FEATURE_OPTIONS_OPTION1: "env" },
         expected: { feature: { options: { option1: "env", option2: 123 } } },
       },
     ];
@@ -23,12 +27,41 @@ describe("env utils", () => {
         for (const key in test.env) {
           process.env[key] = test.env[key as keyof typeof test.env] as string;
         }
-        expect(applyEnv(test.config, { prefix: "FASTNODE_" })).toEqual(test.expected);
+        expect(applyEnv(test.config, { prefix: "NITRO_" })).toEqual(test.expected);
         for (const key in test.env) {
           delete process.env[key];
         }
       });
     }
+
+    it("skips nitro.routeRules while still applying sibling and top-level config", () => {
+      const routeRulesTarget = { "/api/**": { headers: { "cache-control": "no-store" } } };
+      const routeRules = new Proxy(routeRulesTarget, {
+        ownKeys() {
+          throw new Error("should not traverse nitro.routeRules");
+        },
+      });
+      process.env.NITRO_NITRO_ROUTE_RULES = '{"/override":{}}';
+      process.env.NITRO_NITRO_OPEN_API_ROUTE = "/custom-openapi.json";
+      process.env.NITRO_ROUTE_RULES_CUSTOM = "overridden";
+      try {
+        const config = {
+          routeRules: { custom: "initial" },
+          nitro: { openAPI: { route: "/_openapi.json" }, routeRules },
+        };
+        applyEnv(config, { prefix: "NITRO_" });
+        expect(config.nitro.routeRules).toBe(routeRules);
+        expect(routeRulesTarget).toEqual({
+          "/api/**": { headers: { "cache-control": "no-store" } },
+        });
+        expect(config.nitro.openAPI.route).toBe("/custom-openapi.json");
+        expect(config.routeRules.custom).toBe("overridden");
+      } finally {
+        delete process.env.NITRO_NITRO_ROUTE_RULES;
+        delete process.env.NITRO_NITRO_OPEN_API_ROUTE;
+        delete process.env.NITRO_ROUTE_RULES_CUSTOM;
+      }
+    });
   });
 
   describe("envExpansion", () => {
@@ -75,6 +108,28 @@ describe("env utils", () => {
         for (const key in test.env) {
           delete process.env[key];
         }
+      });
+    }
+  });
+
+  describe("NITRO_ENV_EXPANSION", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      (useRuntimeConfig as any)._cached = undefined;
+    });
+
+    for (const [value, expected] of [
+      ["true", "http://localhost"],
+      ["1", "http://localhost"],
+      ["false", "{{MAIL_HOST}}"],
+      ["0", "{{MAIL_HOST}}"],
+      ["", "{{MAIL_HOST}}"],
+    ]) {
+      it(`NITRO_ENV_EXPANSION=${JSON.stringify(value)}`, () => {
+        virtualRuntimeConfig.runtimeConfig = { mail: "{{MAIL_HOST}}" };
+        vi.stubEnv("MAIL_HOST", "http://localhost");
+        vi.stubEnv("NITRO_ENV_EXPANSION", value);
+        expect(useRuntimeConfig()).toEqual({ mail: expected });
       });
     }
   });

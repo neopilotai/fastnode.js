@@ -2,15 +2,15 @@ import { DurableObject } from "cloudflare:workers";
 import wsAdapter from "crossws/adapters/cloudflare";
 import { augmentReq } from "./_module-handler.ts";
 
-import { useFastnodeApp, useFastnodeHooks } from "fastnode/app";
-import { afterFastnodeReady } from "#fastnode/runtime/async-plugins";
-import { resolveWebsocketHooks } from "#fastnode/runtime/app";
+import { useNitroApp, useNitroHooks } from "nitro/app";
+import { afterNitroReady } from "#nitro/runtime/async-plugins";
+import { resolveWebsocketHooks } from "#nitro/runtime/app";
 
 const DURABLE_BINDING = "$DurableObject";
 const DURABLE_INSTANCE = "server";
 
-const fastnodeApp = useFastnodeApp();
-const fastnodeHooks = useFastnodeHooks();
+const nitroApp = useNitroApp();
+const nitroHooks = useNitroHooks();
 
 // Upgrades are forwarded to the Durable Object when its binding is declared
 // https://crossws.h3.dev/adapters/cloudflare#durable-objects
@@ -26,8 +26,8 @@ export class $DurableObject extends DurableObject {
   constructor(state: DurableObjectState, env: Record<string, any>) {
     super(state, env);
     state.waitUntil(
-      afterFastnodeReady(fastnodeApp, () =>
-        fastnodeHooks.callHook("cloudflare:durable:init", this, {
+      afterNitroReady(nitroApp, () =>
+        nitroHooks.callHook("cloudflare:durable:init", this, {
           state,
           env,
         })
@@ -48,14 +48,13 @@ export class $DurableObject extends DurableObject {
       return ws!.handleDurableUpgrade(this, request);
     }
 
-    return fastnodeApp.fetch(request);
+    return nitroApp.fetch(request);
   }
 
   override alarm(): void | Promise<void> {
     this.ctx.waitUntil(
-      afterFastnodeReady(fastnodeApp, () =>
-        fastnodeHooks.callHook("cloudflare:durable:alarm", this)
-      ) || Promise.resolve()
+      afterNitroReady(nitroApp, () => nitroHooks.callHook("cloudflare:durable:alarm", this)) ||
+        Promise.resolve()
     );
   }
 

@@ -1,13 +1,16 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import commonjs from "@rollup/plugin-commonjs";
 import { dirname, join } from "pathe";
 import { rolldown, type OutputChunk } from "rolldown";
+import { rollup } from "rollup";
 import { describe, expect, it } from "vitest";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import {
   NODE_MODULES_RE,
   libChunkName,
   libChunksGroup,
+  libManualChunks,
   pathToPkgName,
   getChunkName,
   routeToFsPath,
@@ -17,7 +20,7 @@ function createChunk(name: string, moduleIds: string[]): { name: string; moduleI
   return { name, moduleIds };
 }
 
-function createFastnode(overrides: Partial<Fastnode> = {}): Fastnode {
+function createNitro(overrides: Partial<Nitro> = {}): Nitro {
   return {
     options: { buildDir: "/build", tasks: {}, experimental: {}, ...overrides.options },
     routing: {
@@ -25,7 +28,7 @@ function createFastnode(overrides: Partial<Fastnode> = {}): Fastnode {
       ...overrides.routing,
     },
     ...overrides,
-  } as unknown as Fastnode;
+  } as unknown as Nitro;
 }
 
 describe("NODE_MODULES_RE", () => {
@@ -33,9 +36,9 @@ describe("NODE_MODULES_RE", () => {
     ["/foo/node_modules/bar/index.js", true],
     ["node_modules/bar/index.js", true],
     ["node_modules\\bar\\index.js", true],
-    ["/foo/node_modules/fastnode/dist/index.js", false],
-    ["/foo/node_modules/fastnode-nightly/dist/index.js", false],
-    ["/foo/node_modules/.fastnode", false],
+    ["/foo/node_modules/nitro/dist/index.js", false],
+    ["/foo/node_modules/nitro-nightly/dist/index.js", false],
+    ["/foo/node_modules/.nitro", false],
     ["/foo/node_modules/.cache", false],
     ["/foo/src/bar.js", false],
   ])("%s → %s", (path, expected) => {
@@ -49,7 +52,7 @@ describe("pathToPkgName", () => {
     ["/foo/node_modules/@h3/core/index.js", "@h3/core"],
     ["C:\\proj\\node_modules\\express\\index.js", "express"],
     ["C:\\proj\\node_modules\\@h3\\core\\index.js", "@h3\\core"],
-    ["/node_modules/fastnode-nightly/dist/index.js", "fastnode"],
+    ["/node_modules/nitro-nightly/dist/index.js", "nitro"],
     ["/node_modules/a/node_modules/b/index.js", "b"],
     ["/foo/src/bar.js", undefined],
   ])("%s → %s", (path, expected) => {
@@ -62,7 +65,7 @@ describe("libChunkName", () => {
     ["/node_modules/express/index.js", "_libs/express"],
     ["/node_modules/@h3/core/index.js", "_libs/@h3/core"],
     ["/src/utils/foo.ts", undefined],
-    ["/node_modules/fastnode-nightly/dist/index.js", "_libs/fastnode"],
+    ["/node_modules/nitro-nightly/dist/index.js", "_libs/nitro"],
   ])("%s → %s", (id, expected) => {
     expect(libChunkName(id)).toBe(expected);
   });
@@ -70,7 +73,7 @@ describe("libChunkName", () => {
 
 describe("libChunksGroup", () => {
   it("has a non-enumerable debugName", () => {
-    const group = libChunksGroup(createFastnode());
+    const group = libChunksGroup(createNitro());
     expect(group.test).toBe(NODE_MODULES_RE);
     expect(group.name("/node_modules/express/index.js")).toBe("_libs/express");
     expect((group as { debugName?: string }).debugName).toBe("libs");
@@ -79,9 +82,9 @@ describe("libChunksGroup", () => {
   });
 
   it("can opt out of entriesAware with experimental.entriesAwareLibChunks", () => {
-    const fastnode = createFastnode();
-    fastnode.options.experimental.entriesAwareLibChunks = false;
-    expect(libChunksGroup(fastnode).entriesAware).toBe(false);
+    const nitro = createNitro();
+    nitro.options.experimental.entriesAwareLibChunks = false;
+    expect(libChunksGroup(nitro).entriesAware).toBe(false);
   });
 
   it.each([
@@ -92,9 +95,9 @@ describe("libChunksGroup", () => {
       ["small", "big"],
     ],
   ])("%s", async (_, entriesAwareLibChunks, expected) => {
-    const fastnode = createFastnode();
-    fastnode.options.experimental.entriesAwareLibChunks = entriesAwareLibChunks;
-    const dir = mkdtempSync(join(tmpdir(), "fastnode-lib-chunks-"));
+    const nitro = createNitro();
+    nitro.options.experimental.entriesAwareLibChunks = entriesAwareLibChunks;
+    const dir = mkdtempSync(join(tmpdir(), "nitro-lib-chunks-"));
     const files = {
       "node_modules/small/package.json": `{ "name": "small", "type": "module", "main": "index.js" }`,
       "node_modules/small/index.js": `export const small = "small";`,
@@ -111,8 +114,8 @@ describe("libChunksGroup", () => {
       const bundle = await rolldown({ input: join(dir, "entry.mjs"), cwd: dir });
       const { output } = await bundle.generate({
         format: "esm",
-        chunkFileNames: (chunk) => getChunkName(chunk, fastnode),
-        codeSplitting: { groups: [libChunksGroup(fastnode)] },
+        chunkFileNames: (chunk) => getChunkName(chunk, nitro),
+        codeSplitting: { groups: [libChunksGroup(nitro)] },
       });
       const chunks = new Map(output.map((chunk) => [chunk.fileName, chunk]));
       const loaded = new Set<string>();
@@ -135,6 +138,93 @@ describe("libChunksGroup", () => {
   });
 });
 
+describe("libManualChunks", () => {
+  it("skips modules only loaded by plugins before being externalized", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nitro-manual-chunks-"));
+    const files = {
+      "node_modules/pkg/index.js": `export const version = 1; export { pkg } from "./pkg.js";`,
+      "node_modules/pkg/pkg.js": `export const pkg = "pkg";`,
+      "node_modules/lib/index.js": `export const lib = "lib";`,
+      "entry.mjs": `import { pkg } from "pkg"; import { lib } from "lib"; export default [pkg, lib];`,
+    };
+    try {
+      for (const [path, code] of Object.entries(files)) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), code);
+      }
+      const bundle = await rollup({
+        input: join(dir, "entry.mjs"),
+        plugins: [
+          {
+            name: "load-then-externalize",
+            async resolveId(id) {
+              if (id === "pkg") {
+                // Like the commonjs plugin probing a module that `nitro:externals` then externalizes
+                await this.load({ id: join(dir, "node_modules/pkg/index.js") });
+                return { id, external: true };
+              }
+              if (id === "lib") {
+                return join(dir, "node_modules/lib/index.js");
+              }
+            },
+          },
+        ],
+      });
+      const { output } = await bundle.generate({
+        format: "esm",
+        chunkFileNames: "[name].mjs",
+        manualChunks: libManualChunks,
+      });
+      expect(output.map((chunk) => chunk.fileName).sort()).toEqual(["_libs/lib.mjs", "entry.js"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps commonjs helpers out of library chunks (nitrojs/nitro#4053)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nitro-manual-chunks-"));
+    const files = {
+      "node_modules/a/package.json": `{ "name": "a", "main": "index.js" }`,
+      "node_modules/a/index.js": `const b = require("b"); module.exports = [b, typeof global];`,
+      "node_modules/b/package.json": `{ "name": "b", "main": "index.js" }`,
+      "node_modules/b/index.js": `module.exports = typeof global;`,
+      "entry.mjs": `import a from "a"; export default a;`,
+    };
+    try {
+      for (const [path, code] of Object.entries(files)) {
+        mkdirSync(dirname(join(dir, path)), { recursive: true });
+        writeFileSync(join(dir, path), code);
+      }
+      const bundle = await rollup({
+        input: join(dir, "entry.mjs"),
+        plugins: [
+          {
+            name: "resolve-node-modules",
+            resolveId(id) {
+              if (id === "a" || id === "b") {
+                return join(dir, `node_modules/${id}/index.js`);
+              }
+            },
+          },
+          (commonjs as unknown as typeof commonjs.default)(),
+        ],
+      });
+      const { output } = await bundle.generate({
+        format: "esm",
+        chunkFileNames: "[name].mjs",
+        manualChunks: libManualChunks,
+      });
+      const imports = Object.fromEntries(
+        output.flatMap((chunk) => (chunk.type === "chunk" ? [[chunk.fileName, chunk.imports]] : []))
+      );
+      expect(imports["_runtime.mjs"]).toEqual([]);
+      expect(imports["_libs/b.mjs"]).toEqual(["_runtime.mjs"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("routeToFsPath", () => {
   it.each([
     ["/api/hello", "api/hello"],
@@ -142,13 +232,14 @@ describe("routeToFsPath", () => {
     ["/", "index"],
     ["/api/users/:id/posts/*", "api/users/[id]/posts/[...]"],
     ["/api/files/:path(.*)", "api/files/[...path]"],
+    [String.raw`/example\:action/\*`, "example_action/_"],
   ])("%s → %s", (route, expected) => {
     expect(routeToFsPath(route)).toBe(expected);
   });
 });
 
 describe("getChunkName", () => {
-  const fastnode = createFastnode();
+  const nitro = createNitro();
 
   it.each<[string, { name: string; moduleIds: string[] }, string]>([
     ["rolldown-runtime", createChunk("rolldown-runtime", []), "_runtime.mjs"],
@@ -224,11 +315,11 @@ describe("getChunkName", () => {
     ],
     ["fallback to _chunks", createChunk("misc", ["/src/utils/helper.ts"]), "_chunks/[name].mjs"],
   ])("%s → %s", (_label, chunk, expected) => {
-    expect(getChunkName(chunk, fastnode)).toBe(expected);
+    expect(getChunkName(chunk, nitro)).toBe(expected);
   });
 
   it("returns _routes/<path>.mjs for route handler", () => {
-    const n = createFastnode({
+    const n = createNitro({
       routing: {
         routes: {
           routes: [{ data: [{ route: "/api/hello", handler: "/src/routes/api/hello.ts" }] }],
@@ -243,8 +334,9 @@ describe("getChunkName", () => {
   it.each([
     ["rolldown", "_routes/api/users/[id].mjs"],
     ["rollup", "_routes/api/users/%5Bid%5D.mjs"],
+    ["rspack", "_routes/api/users/_id_.mjs"],
   ])("returns _routes/<path>.mjs for dynamic route (%s)", (builder, expected) => {
-    const n = createFastnode({
+    const n = createNitro({
       options: { builder },
       routing: {
         routes: {
@@ -262,8 +354,9 @@ describe("getChunkName", () => {
   it.each([
     ["rolldown", "_routes/api/applications/[id]/context.mjs"],
     ["rollup", "_routes/api/applications/%5Bid%5D/context.mjs"],
+    ["rspack", "_routes/api/applications/_id_/context.mjs"],
   ])("returns _routes/<path>.mjs for nested dynamic route (%s)", (builder, expected) => {
-    const n = createFastnode({
+    const n = createNitro({
       options: { builder },
       routing: {
         routes: {
@@ -285,8 +378,26 @@ describe("getChunkName", () => {
     ).toBe(expected);
   });
 
+  it("matches Windows module paths with handlers", () => {
+    const n = createNitro({
+      options: {
+        buildDir: "C:/app/.nitro",
+        tasks: { "db:migrate": { handler: "C:/app/tasks/migrate.ts" } },
+      },
+      routing: {
+        routes: {
+          routes: [{ data: [{ route: "/api/hello", handler: "C:/app/routes/api/hello.ts" }] }],
+        },
+      },
+    } as any);
+    const chunkName = (id: string) => getChunkName(createChunk("chunk", [id]), n);
+    expect(chunkName(String.raw`C:\app\routes\api\hello.ts`)).toBe("_routes/api/hello.mjs");
+    expect(chunkName(String.raw`C:\app\tasks\migrate.ts`)).toBe("_tasks/[name].mjs");
+    expect(chunkName(String.raw`C:\app\.nitro\generated.mjs`)).toBe("_build/[name].mjs");
+  });
+
   it("returns _routes/index.mjs for root route", () => {
-    const n = createFastnode({
+    const n = createNitro({
       routing: {
         routes: {
           routes: [{ data: [{ route: "/", handler: "/src/routes/index.ts" }] }],
@@ -299,7 +410,7 @@ describe("getChunkName", () => {
   });
 
   it("returns _tasks/[name].mjs for task handler", () => {
-    const n = createFastnode({
+    const n = createNitro({
       options: {
         buildDir: "/build",
         tasks: { "db:migrate": { handler: "/src/tasks/migrate.ts" } },

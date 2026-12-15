@@ -1,10 +1,10 @@
 import { fileURLToPath } from "node:url";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 import { parseSync } from "rolldown/utils";
 import { describe, expect, test } from "vitest";
 
 const { createServer, version } = (await import(
-  process.env.FASTNODE_VITE_PKG || "vite"
+  process.env.NITRO_VITE_PKG || "vite"
 )) as typeof import("vite");
 
 describe.each([false, true])("vite:client (bundledDev=%s)", (bundledDev) => {
@@ -30,9 +30,9 @@ describe.each([false, true])("vite:client (bundledDev=%s)", (bundledDev) => {
           },
         },
         plugins: [
-          fastnode({
+          nitro({
             renderer: false,
-            vite: { path: import.meta.resolve(process.env.FASTNODE_VITE_PKG || "vite") },
+            vite: { path: import.meta.resolve(process.env.NITRO_VITE_PKG || "vite") },
           }),
         ],
       });

@@ -1,9 +1,9 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 import { writeFile } from "../_utils/fs.ts";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import { join, resolve } from "pathe";
-import { presetsDir } from "#fastnode/meta";
-import { unenvCfExternals } from "./unenv/preset.ts";
+import { presetsDir } from "#nitro/meta";
+import { unenvCfExternals, unenvCfPrerender } from "./unenv/preset.ts";
 import { extendEnv } from "../../build/env.ts";
 import {
   enableNodeCompat,
@@ -18,7 +18,7 @@ import { cloudflareOutputRewrites } from "./output-plugins.ts";
 
 export type { CloudflareOptions as PresetOptions } from "./types.ts";
 
-const cloudflarePages = defineFastnodePreset(
+const cloudflarePages = defineNitroPreset(
   {
     extends: "base-worker",
     entry: "./cloudflare/runtime/cloudflare-pages",
@@ -35,7 +35,7 @@ const cloudflarePages = defineFastnodePreset(
     },
     alias: {
       // Hotfix: Cloudflare appends /index.html if mime is not found and things like ico are not in standard lite.js!
-      // https://github.com/khulnasoft/fastnode/pull/933
+      // https://github.com/nitrojs/nitro/pull/933
       _mime: "mime/index.js",
     },
     wasm: {
@@ -51,16 +51,19 @@ const cloudflarePages = defineFastnodePreset(
       plugins: [cloudflareOutputRewrites()],
     },
     hooks: {
-      "build:before": async (fastnode) => {
-        extendEnv(fastnode, unenvCfExternals);
-        await enableNodeCompat(fastnode);
-        setupEntryExports(fastnode);
+      "build:before": async (nitro) => {
+        extendEnv(nitro, unenvCfExternals);
+        await enableNodeCompat(nitro);
+        setupEntryExports(nitro);
       },
-      async compiled(fastnode: Fastnode) {
-        await writeWranglerConfig(fastnode, "pages");
-        await writeCFRoutes(fastnode);
-        await writeCFHeaders(fastnode, "output");
-        await writeCFPagesRedirects(fastnode);
+      "prerender:init": (prerenderer) => {
+        extendEnv(prerenderer, unenvCfPrerender);
+      },
+      async compiled(nitro: Nitro) {
+        await writeWranglerConfig(nitro, "pages");
+        await writeCFRoutes(nitro);
+        await writeCFHeaders(nitro, "output");
+        await writeCFPagesRedirects(nitro);
       },
     },
   },
@@ -70,7 +73,7 @@ const cloudflarePages = defineFastnodePreset(
   }
 );
 
-const cloudflarePagesStatic = defineFastnodePreset(
+const cloudflarePagesStatic = defineNitroPreset(
   {
     extends: "static",
     output: {
@@ -82,9 +85,9 @@ const cloudflarePagesStatic = defineFastnodePreset(
       deploy: "npx wrangler --cwd ./ pages deploy",
     },
     hooks: {
-      async compiled(fastnode: Fastnode) {
-        await writeCFHeaders(fastnode, "output");
-        await writeCFPagesRedirects(fastnode);
+      async compiled(nitro: Nitro) {
+        await writeCFHeaders(nitro, "output");
+        await writeCFPagesRedirects(nitro);
       },
     },
   },
@@ -96,16 +99,16 @@ const cloudflarePagesStatic = defineFastnodePreset(
   }
 );
 
-export const cloudflareDev = defineFastnodePreset(
+export const cloudflareDev = defineNitroPreset(
   {
-    extends: "fastnode-dev",
+    extends: "nitro-dev",
     devServer: {
       runner: "miniflare",
     },
     hooks: {
-      "build:before": async (fastnode) => {
-        if (fastnode.options.devServer.runner === "miniflare") {
-          await setupMiniflareDev(fastnode);
+      "build:before": async (nitro) => {
+        if (nitro.options.devServer.runner === "miniflare") {
+          await setupMiniflareDev(nitro);
         }
       },
     },
@@ -117,7 +120,7 @@ export const cloudflareDev = defineFastnodePreset(
   }
 );
 
-const cloudflareModule = defineFastnodePreset(
+const cloudflareModule = defineNitroPreset(
   {
     extends: "base-worker",
     entry: "./cloudflare/runtime/cloudflare-module",
@@ -143,23 +146,26 @@ const cloudflareModule = defineFastnodePreset(
       esmImport: true,
     },
     hooks: {
-      "build:before": async (fastnode) => {
-        extendEnv(fastnode, unenvCfExternals);
-        await enableNodeCompat(fastnode);
-        setupEntryExports(fastnode);
-        setupTracingBridge(fastnode);
+      "build:before": async (nitro) => {
+        extendEnv(nitro, unenvCfExternals);
+        await enableNodeCompat(nitro);
+        setupEntryExports(nitro);
+        setupTracingBridge(nitro);
       },
-      async compiled(fastnode: Fastnode) {
-        await writeWranglerConfig(fastnode, "module");
-        await writeCFHeaders(fastnode, "assets");
-        await moveCFRedirects(fastnode);
+      "prerender:init": (prerenderer) => {
+        extendEnv(prerenderer, unenvCfPrerender);
+      },
+      async compiled(nitro: Nitro) {
+        await writeWranglerConfig(nitro, "module");
+        await writeCFHeaders(nitro, "assets");
+        await moveCFRedirects(nitro);
 
         await writeFile(
-          resolve(fastnode.options.output.dir, "package.json"),
+          resolve(nitro.options.output.dir, "package.json"),
           JSON.stringify({ private: true, main: "./server/index.mjs" }, null, 2)
         );
         await writeFile(
-          resolve(fastnode.options.output.dir, "package-lock.json"),
+          resolve(nitro.options.output.dir, "package-lock.json"),
           JSON.stringify({ lockfileVersion: 1 }, null, 2)
         );
       },
@@ -172,12 +178,12 @@ const cloudflareModule = defineFastnodePreset(
 );
 
 /** @deprecated `cloudflare-module` exports the `$DurableObject` class. */
-const cloudflareDurable = defineFastnodePreset(
+const cloudflareDurable = defineNitroPreset(
   {
     extends: "cloudflare-module",
     hooks: {
-      "build:before": (fastnode) => {
-        fastnode.logger.warn(
+      "build:before": (nitro) => {
+        nitro.logger.warn(
           "[cloudflare] The `cloudflare_durable` preset is deprecated. Use `cloudflare_module` instead: it exports the same `$DurableObject` class and forwards WebSocket upgrades to it when its binding is declared in your Wrangler configuration."
         );
       },
@@ -197,19 +203,19 @@ export default [
 ];
 
 // Builds for workerd like the production presets
-async function setupMiniflareDev(fastnode: Fastnode) {
+async function setupMiniflareDev(nitro: Nitro) {
   // Resolve packages for workerd (it rejects the CJS entries of the `node` condition)
-  fastnode.options.exportConditions = [
+  nitro.options.exportConditions = [
     ...new Set([
       "workerd",
       "worker",
-      ...fastnode.options.exportConditions!.filter((c) => c !== "node"),
+      ...nitro.options.exportConditions!.filter((c) => c !== "node"),
     ]),
   ];
-  extendEnv(fastnode, unenvCfExternals);
-  await setupDevEntryExports(fastnode);
+  extendEnv(nitro, unenvCfExternals);
+  await setupDevEntryExports(nitro);
   // The bridge imports `cloudflare:workers`, only available in workerd
-  setupTracingBridge(fastnode);
+  setupTracingBridge(nitro);
 }
 
 /**
@@ -217,11 +223,11 @@ async function setupMiniflareDev(fastnode: Fastnode) {
  * Registered first (unshift) so the bridge subscribes to the traced channels at
  * startup, before any request is handled.
  */
-function setupTracingBridge(fastnode: Fastnode) {
-  if (!fastnode.options.tracingChannel) {
+function setupTracingBridge(nitro: Nitro) {
+  if (!nitro.options.tracingChannel) {
     return;
   }
-  fastnode.options.plugins ??= [];
+  nitro.options.plugins ??= [];
 
-  fastnode.options.plugins.unshift(join(presetsDir, "cloudflare/runtime/telemetry/plugin"));
+  nitro.options.plugins.unshift(join(presetsDir, "cloudflare/runtime/telemetry/plugin"));
 }

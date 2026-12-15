@@ -6,8 +6,8 @@
     "preview": "node .output/server/index.mjs"
   },
   "devDependencies": {
-    "fastnode": "latest",
-    "takumi-js": "^2.18.2",
+    "nitro": "latest",
+    "takumi-js": "^2.22.1",
     "vite": "latest"
   }
 }

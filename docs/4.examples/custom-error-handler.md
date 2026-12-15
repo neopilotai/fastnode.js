@@ -13,7 +13,7 @@ icon: i-lucide-alert-circle
 ::code-tree{defaultValue="error.ts" expandAll}
 
 ```ts [error.ts]
-import { defineErrorHandler } from "fastnode";
+import { defineErrorHandler } from "nitro";
 
 export default defineErrorHandler((error, _event) => {
   return new Response(`Custom Error Handler: ${error.message}`, {
@@ -23,8 +23,8 @@ export default defineErrorHandler((error, _event) => {
 });
 ```
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 // import errorHandler from "./error";
 
 export default defineConfig({
@@ -37,18 +37,18 @@ export default defineConfig({
 {
   "type": "module",
   "scripts": {
-    "dev": "fastnode dev",
-    "build": "fastnode build"
+    "dev": "nitro dev",
+    "build": "nitro build"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
 ```
 
 ```ts [server.ts]
-import { defineHandler, HTTPError } from "fastnode";
+import { defineHandler, HTTPError } from "nitro";
 
 export default defineHandler(() => {
   throw new HTTPError("Example Error!", { status: 500 });
@@ -57,15 +57,15 @@ export default defineHandler(() => {
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig"
+  "extends": "nitro/tsconfig"
 }
 ```
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ::
@@ -74,14 +74,14 @@ export default defineConfig({ plugins: [fastnode()] });
 
 <!-- automd:file src="../../examples/custom-error-handler/README.md" -->
 
-This example shows how to intercept all errors and return a custom response format. When any route throws an error, Fastnode calls your error handler instead of returning the default error page.
+This example shows how to intercept all errors and return a custom response format. When any route throws an error, Nitro calls your error handler instead of returning the default error page.
 
 ## Error Handler
 
 Create an `error.ts` file in your project root to define the global error handler:
 
 ```ts [error.ts]
-import { defineErrorHandler } from "fastnode";
+import { defineErrorHandler } from "nitro";
 
 export default defineErrorHandler((error, _event) => {
   return new Response(`Custom Error Handler: ${error.message}`, {
@@ -98,7 +98,7 @@ The handler receives the thrown error and the H3 event object. You can use the e
 The main handler throws an error to demonstrate the custom error handler:
 
 ```ts [server.ts]
-import { defineHandler, HTTPError } from "fastnode";
+import { defineHandler, HTTPError } from "nitro";
 
 export default defineHandler(() => {
   throw new HTTPError("Example Error!", { status: 500 });

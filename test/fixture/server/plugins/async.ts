@@ -1,8 +1,8 @@
-import { definePlugin } from "fastnode";
+import { definePlugin } from "nitro";
 
-export default definePlugin(async (fastnodeApp) => {
+export default definePlugin(async (nitroApp) => {
   const value = await Promise.resolve("async plugin works!");
-  fastnodeApp.hooks.hook("response", (res) => {
+  nitroApp.hooks.hook("response", (res) => {
     res.headers.set("x-async-plugin", value);
   });
 });

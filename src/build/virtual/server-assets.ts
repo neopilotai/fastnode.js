@@ -1,9 +1,9 @@
 import { promises as fsp } from "node:fs";
-import createEtag from "etag";
 import { glob } from "tinyglobby";
 import mime from "mime";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import { resolve } from "pathe";
+import { getFileEtag } from "../../utils/etag.ts";
 
 interface ResolvedAsset {
   fsPath: string;
@@ -14,15 +14,15 @@ interface ResolvedAsset {
   };
 }
 
-export default function serverAssets(fastnode: Fastnode) {
+export default function serverAssets(nitro: Nitro) {
   return {
-    id: "#fastnode/virtual/server-assets",
+    id: "#nitro/virtual/server-assets",
     template: async () => {
-      if (fastnode.options.dev || fastnode.options.preset === "fastnode-prerender") {
+      if (nitro.options.dev || nitro.options.preset === "nitro-prerender") {
         return /* js */ `
           import { createStorage } from 'unstorage'
           import fsDriver from 'unstorage/drivers/fs'
-          const serverAssets = ${JSON.stringify(fastnode.options.serverAssets)}
+          const serverAssets = ${JSON.stringify(nitro.options.serverAssets)}
           export const assets = createStorage()
           for (const asset of serverAssets) {
             assets.mount(asset.baseName, fsDriver({ base: asset.dir, ignore: (asset?.ignore || []) }))
@@ -31,7 +31,7 @@ export default function serverAssets(fastnode: Fastnode) {
 
       // Scan all assets
       const assets: Record<string, ResolvedAsset> = {};
-      for (const asset of fastnode.options.serverAssets) {
+      for (const asset of nitro.options.serverAssets) {
         const files = await glob(asset.pattern || "**/*", {
           cwd: asset.dir,
           absolute: false,
@@ -46,8 +46,14 @@ export default function serverAssets(fastnode: Fastnode) {
           if (type.startsWith("text")) {
             type += "; charset=utf-8";
           }
-          const etag = createEtag(await fsp.readFile(fsPath));
-          const mtime = await fsp.stat(fsPath).then((s) => s.mtime.toJSON());
+          const etag = await getFileEtag(fsPath);
+          const { assetsMtime } = nitro.options;
+          const mtime =
+            assetsMtime === false
+              ? undefined
+              : assetsMtime instanceof Date
+                ? assetsMtime.toJSON()
+                : await fsp.stat(fsPath).then((s) => s.mtime.toJSON());
           assets[id].meta = { type, etag, mtime };
         }
       }

@@ -1,37 +1,37 @@
 import fsp from "node:fs/promises";
 import { writeFile } from "../_utils/fs.ts";
-import { defineFastnodePreset } from "../_utils/preset.ts";
-import type { Fastnode } from "fastnode/types";
+import { defineNitroPreset } from "../_utils/preset.ts";
+import type { Nitro } from "nitro/types";
 import { dirname, relative, resolve } from "pathe";
 
 // https://zeabur.com/docs/advanced/serverless-output-format
 
-const zeabur = defineFastnodePreset(
+const zeabur = defineNitroPreset(
   {
     entry: "./zeabur/runtime/zeabur",
     output: {
       dir: "{{ rootDir }}/.zeabur/output",
-      serverDir: "{{ output.dir }}/functions/__fastnode.func",
+      serverDir: "{{ output.dir }}/functions/__nitro.func",
       publicDir: "{{ output.dir }}/static",
     },
     hooks: {
-      async compiled(fastnode: Fastnode) {
-        const buildConfigPath = resolve(fastnode.options.output.dir, "config.json");
+      async compiled(nitro: Nitro) {
+        const buildConfigPath = resolve(nitro.options.output.dir, "config.json");
         const cfg = {
           containerized: false,
-          routes: [{ src: ".*", dest: "/__fastnode" }],
+          routes: [{ src: ".*", dest: "/__nitro" }],
         };
         await writeFile(buildConfigPath, JSON.stringify(cfg, null, 2));
 
         // Write ISR functions
-        for (const [key, value] of Object.entries(fastnode.options.routeRules)) {
+        for (const [key, value] of Object.entries(nitro.options.routeRules)) {
           if (!value.isr) {
             continue;
           }
-          const funcPrefix = resolve(fastnode.options.output.serverDir, ".." + key);
+          const funcPrefix = resolve(nitro.options.output.serverDir, ".." + key);
           await fsp.mkdir(dirname(funcPrefix), { recursive: true });
           await fsp.symlink(
-            "./" + relative(dirname(funcPrefix), fastnode.options.output.serverDir),
+            "./" + relative(dirname(funcPrefix), nitro.options.output.serverDir),
             funcPrefix + ".func",
             "junction"
           );
@@ -49,7 +49,7 @@ const zeabur = defineFastnodePreset(
   }
 );
 
-const zeaburStatic = defineFastnodePreset(
+const zeaburStatic = defineNitroPreset(
   {
     extends: "static",
     output: {

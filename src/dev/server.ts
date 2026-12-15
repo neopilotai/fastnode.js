@@ -13,27 +13,25 @@ import type {
 } from "env-runner";
 import type { RunnerName } from "env-runner";
 import { RunnerManager, loadRunner } from "env-runner";
-import type { Fastnode, WorkerAddress } from "fastnode/types";
+import type { Nitro, WorkerAddress } from "nitro/types";
 
 import { HTTPError } from "h3";
 
 import consola from "consola";
-import { readFile } from "node:fs/promises";
 import { resolve } from "pathe";
 import { serve } from "srvx";
 import { debounce } from "perfect-debounce";
 import { isTest, isCI } from "std-env";
-import { FastnodeDevApp } from "./app.ts";
+import { NitroDevApp } from "./app.ts";
 import { withDevErrorRecovery } from "./_error-recovery.ts";
 import { createWatcher } from "../utils/watch.ts";
 import { resolveRunnerDeps } from "./runner-deps.ts";
 import { shutdownRunner } from "./shutdown.ts";
-import { handleDevRPC } from "./_rpc.ts";
 import { createWorkerWebSocketProxy } from "./_proxy.ts";
 import { webSocketPlugin } from "./_ws.ts";
 import { writeDevBuildInfo } from "../build/info.ts";
 
-export interface FastnodeDevServer {
+export interface NitroDevServer {
   fetch: (req: Request) => Response | Promise<Response>;
   upgrade: (req: IncomingMessage, socket: Socket, head: any) => Promise<void>;
   listen: (opts?: Partial<Omit<ServerOptions, "fetch">>) => Server;
@@ -41,11 +39,11 @@ export interface FastnodeDevServer {
   close: () => Promise<void>;
 }
 
-export function createDevServer(fastnode: Fastnode): FastnodeDevServer {
-  return new DevServer(fastnode);
+export function createDevServer(nitro: Nitro): NitroDevServer {
+  return new DevServer(nitro);
 }
 
-class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHooks {
+class DevServer extends NitroDevApp implements NitroDevServer, RunnerRPCHooks {
   #entry: string;
   #workerData: EnvRunnerData = {};
   #plugins?: EnvRunnerPluginOption[];
@@ -56,6 +54,8 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
   #manager: RunnerManager;
   #workerWebSocket: () => Promise<Partial<Hooks>>;
   #workerIdCtr: number = 0;
+  #runner?: EnvRunner;
+  #bootedRunners = new WeakSet<EnvRunner>();
   #runnerName?: RunnerName;
   #workerError?: unknown;
   #workerRetries: number = 0;
@@ -65,22 +65,51 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
   #shuttingDown: boolean = false;
   #closing: boolean = false;
 
-  constructor(fastnode: Fastnode) {
-    super(fastnode, async (event) => {
-      if (this.#building) {
-        await this.#waitForBuild();
+  constructor(nitro: Nitro) {
+    super(nitro, async (event) => {
+      const req = event.req as Request;
+      let waitedRunner: EnvRunner | undefined;
+      while (true) {
+        if (this.#building) {
+          await this.#waitForBuild();
+        }
+        if (this.#reloadPromise) {
+          await this.#reloadPromise;
+        }
+        if (this.#buildError) {
+          return this.#generateError();
+        }
+        const runner = this.#runner;
+        const response = await this.#manager.fetch(req);
+        if (response.status === 503) {
+          // A reload (e.g. a rebuild) closed the worker before it booted, so the app did not handle
+          // the request (the next worker may already be ready), while a booted worker's 503 is the app's
+          const retryable =
+            !this.#bootedRunners.has(runner!) && !req.bodyUsed && !req.signal?.aborted;
+          if (retryable && runner !== this.#runner) {
+            await response.body?.cancel().catch(() => {});
+            continue;
+          }
+          // The worker is still booting after the runner gave up waiting for its address (e.g. a slow miniflare start)
+          if (retryable && runner && !runner.closed && waitedRunner !== runner) {
+            waitedRunner = runner;
+            await response.body?.cancel().catch(() => {});
+            const ready = await this.#waitForBuild().then(
+              () => true,
+              () => false
+            );
+            if (ready) {
+              continue;
+            }
+            return this.#generateError();
+          }
+          if (!this.#manager.ready) {
+            await response.body?.cancel().catch(() => {});
+            return this.#generateError();
+          }
+        }
+        return response;
       }
-      if (this.#reloadPromise) {
-        await this.#reloadPromise;
-      }
-      if (this.#buildError) {
-        return this.#generateError();
-      }
-      const response = await this.#manager.fetch(event.req as Request);
-      if (response.status === 503 && !this.#manager.ready) {
-        return this.#generateError();
-      }
-      return response;
     });
 
     // Bind all methods to `this`
@@ -96,17 +125,13 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
     this.fetch = async (req) =>
       withDevErrorRecovery(req, await appFetch(req), {
         signal: this.reloadSignal,
-        base: fastnode.options.baseURL,
+        base: nitro.options.baseURL,
       });
 
-    // Attach to Fastnode.fetch
-    fastnode.fetch = this.fetch.bind(this);
+    // Attach to Nitro.fetch
+    nitro.fetch = this.fetch.bind(this);
 
-    this.#entry = resolve(
-      fastnode.options.output.dir,
-      fastnode.options.output.serverDir,
-      "index.mjs"
-    );
+    this.#entry = resolve(nitro.options.output.dir, nitro.options.output.serverDir, "index.mjs");
 
     this.#manager = new RunnerManager();
     this.#workerWebSocket = createWorkerWebSocketProxy(
@@ -136,35 +161,25 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
       }
       this.#workerError = cause;
       if (this.#workerRetries++ < 3) {
-        this.fastnode.logger.info("Restarting dev worker...", cause ? `Cause: ${cause}` : "");
+        this.nitro.logger.info("Restarting dev worker...", cause ? `Cause: ${cause}` : "");
         // Open error pages are not reloaded, since the worker may crash again on each request
         this.#queueReload();
       } else {
-        this.fastnode.logger.error(
+        this.nitro.logger.error(
           "Dev worker failed after 3 retries.",
           cause ? `Last cause: ${cause}` : ""
         );
       }
     });
 
-    // Worker => Host RPC
-    this.#manager.onMessage((message) =>
-      handleDevRPC(message, {
-        sendMessage: (message) => this.#manager.sendMessage(message),
-        handlers: {
-          rendererTemplate: () => readFile(fastnode.options.renderer!.template!, "utf8"),
-        },
-      })
-    );
+    nitro.hooks.hook("close", () => this.close());
 
-    fastnode.hooks.hook("close", () => this.close());
-
-    fastnode.hooks.hook("dev:start", () => {
+    nitro.hooks.hook("dev:start", () => {
       this.#building = true;
       this.#buildError = undefined;
     });
 
-    fastnode.hooks.hook("dev:reload", (payload) => {
+    nitro.hooks.hook("dev:reload", (payload) => {
       this.#buildError = undefined;
       this.#building = false;
       if (payload?.entry) {
@@ -179,16 +194,16 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
       this.reload();
     });
 
-    fastnode.hooks.hook("dev:error", (cause: unknown) => {
+    nitro.hooks.hook("dev:error", (cause: unknown) => {
       this.#buildError = cause;
       this.#building = false;
       this.reloadSignal.bump();
     });
 
-    const devWatch = fastnode.options.devServer.watch;
+    const devWatch = nitro.options.devServer.watch;
     if (devWatch && devWatch.length > 0) {
       const debouncedReload = debounce(() => this.reload());
-      this.#watcher = createWatcher(fastnode, devWatch, fastnode.options.watchOptions);
+      this.#watcher = createWatcher(nitro, devWatch, nitro.options.watchOptions);
       this.#watcher.on("add", debouncedReload).on("change", debouncedReload);
     }
   }
@@ -244,7 +259,7 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
     this.reloadSignal.close();
     await this.#reloadPromise?.catch(() => {});
     // With drain, the manager shuts the active and draining workers down gracefully
-    const drain = this.fastnode.options.devServer.drain;
+    const drain = this.nitro.options.devServer.drain;
     if (!drain) {
       await this.#shutdownWorker();
     }
@@ -263,6 +278,8 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
         })
       )
     );
+    // Do not write to the project after closing
+    await this.#devInfoWrite;
   }
 
   reload() {
@@ -287,21 +304,27 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
   }
 
   async #reload() {
-    const drain = this.fastnode.options.devServer.drain;
+    const drain = this.nitro.options.devServer.drain;
     // A drained worker is shut down by the manager once its requests settle
     if (!drain) {
       await this.#shutdownWorker();
     }
-    const runnerName = (this.fastnode.options.devServer.runner ||
-      process.env.FASTNODE_DEV_RUNNER ||
+    const runnerName = (this.nitro.options.devServer.runner ||
+      process.env.NITRO_DEV_RUNNER ||
       "node-worker") as RunnerName;
     this.#runnerName = runnerName;
     const runner = await loadRunner(runnerName, {
-      ...(await resolveRunnerDeps(this.fastnode, runnerName)),
-      name: `Fastnode_${this.#workerIdCtr++}`,
+      ...(await resolveRunnerDeps(this.nitro, runnerName)),
+      name: `Nitro_${this.#workerIdCtr++}`,
       data: { entry: this.#entry, ...this.#workerData },
       plugins: this.#plugins,
     });
+    runner.onMessage((message: any) => {
+      if (message?.address) {
+        this.#bootedRunners.add(runner);
+      }
+    });
+    this.#runner = runner;
     await this.#manager.reload(runner, { drain });
   }
 
@@ -328,21 +351,22 @@ class DevServer extends FastnodeDevApp implements FastnodeDevServer, RunnerRPCHo
     }
     this.#shuttingDown = true;
     try {
-      await shutdownRunner(this.#manager, {
-        warn: (message) => this.fastnode.logger.warn(message),
-      });
+      await shutdownRunner(this.#manager, { warn: (message) => this.nitro.logger.warn(message) });
     } finally {
       this.#shuttingDown = false;
     }
   }
 
-  /** Point CLI commands (`fastnode task`, `fastnode fetch`) to this dev server. */
+  /** Point CLI commands (`nitro task`, `nitro fetch`) to this dev server. */
   #writeDevInfo() {
+    if (this.#closing) {
+      return;
+    }
     // One write at a time, so that an earlier one does not finish last
     this.#devInfoWrite = this.#devInfoWrite
-      .then(() => writeDevBuildInfo(this.fastnode, this.#devInfo))
+      .then(() => writeDevBuildInfo(this.nitro, this.#devInfo))
       .catch((error) => {
-        this.fastnode.logger.warn(
+        this.nitro.logger.warn(
           `Failed to write dev build info: ${error instanceof Error ? error.message : String(error)}`
         );
       });

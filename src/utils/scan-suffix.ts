@@ -1,37 +1,38 @@
-import type { Fastnode, FastnodeEventHandler } from "fastnode/types";
+import type { Nitro, NitroEventHandler } from "nitro/types";
 import mime from "mime";
 
 // prettier-ignore
-const methodSuffixes = new Set(["connect", "delete", "get", "head", "options", "patch", "post", "put", "query", "trace"]);
+const methodSuffixes = new Set(["connect", "delete", "get", "head", "options", "patch", "post", "put", "query", "trace", "ws"]);
 const envSuffixes = new Set(["dev", "prod", "prerender"]);
 
 const lastSuffixRe = /(?<=[^/])\.([a-z]+)$/;
 const orderPrefixRe = /(?:^|\/)\d+$/;
 
 export type ScanSuffixOptions = {
-  /** Allow a `.<method>` suffix (e.g. `.get`). */
+  /** Allow a `.<method>` suffix (e.g. `.get`), or `.ws` for WebSocket routes. */
   method?: boolean;
   /** Allow a `.<env>` suffix (e.g. `.dev`), placed after the method suffix. */
   env?: boolean;
 };
 
 export type ParsedScanPath = {
-  /** File path without its extension and Fastnode suffixes. */
+  /** File path without its extension and Nitro suffixes. */
   name: string;
-  method?: FastnodeEventHandler["method"];
+  method?: NitroEventHandler["method"];
+  ws?: boolean;
   env?: "dev" | "prod" | "prerender";
 };
 
 /**
- * Splits Fastnode suffixes (`.<method>.<env>`) from a scanned file path.
+ * Splits Nitro suffixes (`.<method|ws>.<env>`) from a scanned file path.
  *
- * Any other trailing lowercase suffix is reserved for Fastnode, unless it is a known file extension
+ * Any other trailing lowercase suffix is reserved for Nitro, unless it is a known file extension
  * (`.json`, `.md`, ...), listed in `scanSuffixes` or the name after a numeric order prefix
  * (`middleware/1.cors.ts`). Files with a reserved suffix are rejected
  * (logged and skipped in dev, thrown in builds).
  */
 export function parseScanPath(
-  fastnode: Fastnode,
+  nitro: Nitro,
   file: { dir: string; path: string },
   opts: ScanSuffixOptions = {}
 ): ParsedScanPath | undefined {
@@ -44,8 +45,17 @@ export function parseScanPath(
   }
 
   const method = result.name.match(lastSuffixRe)?.[1];
-  if (opts.method && method && methodSuffixes.has(method)) {
-    result.method = method as ParsedScanPath["method"];
+  if (
+    opts.method &&
+    method &&
+    methodSuffixes.has(method) &&
+    !(method === "ws" && nitro.options.scanSuffixes?.includes(method))
+  ) {
+    if (method === "ws") {
+      result.ws = true;
+    } else {
+      result.method = method as ParsedScanPath["method"];
+    }
     result.name = result.name.slice(0, -method.length - 1);
   }
 
@@ -56,7 +66,7 @@ export function parseScanPath(
     (opts.method && methodSuffixes.has(suffix)) ||
     (opts.env && envSuffixes.has(suffix)) ||
     mime.getType(suffix) ||
-    fastnode.options.scanSuffixes?.includes(suffix) ||
+    nitro.options.scanSuffixes?.includes(suffix) ||
     (!methodSuffixes.has(suffix) &&
       !envSuffixes.has(suffix) &&
       orderPrefixRe.test(result.name.slice(0, -suffix.length - 1)))
@@ -68,10 +78,10 @@ export function parseScanPath(
   const message =
     methodSuffixes.has(suffix) || envSuffixes.has(suffix)
       ? `The \`.${suffix}\` suffix is not supported in \`${file.dir}/\` (\`${filePath}\`).`
-      : `Unknown suffix \`.${suffix}\` in \`${filePath}\`. Fastnode reserves dotted suffixes in scanned file names; known file extensions (e.g. \`.json\`, \`.md\`) are kept as-is. Add \`"${suffix}"\` to the \`scanSuffixes\` config to keep it as part of the name.`;
+      : `Unknown suffix \`.${suffix}\` in \`${filePath}\`. Nitro reserves dotted suffixes in scanned file names; known file extensions (e.g. \`.json\`, \`.md\`) are kept as-is. Add \`"${suffix}"\` to the \`scanSuffixes\` config to keep it as part of the name.`;
 
-  if (fastnode.options.dev) {
-    fastnode.logger.error(`${message} The file is ignored.`);
+  if (nitro.options.dev) {
+    nitro.logger.error(`${message} The file is ignored.`);
     return;
   }
   throw new Error(message);

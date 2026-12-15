@@ -1,8 +1,8 @@
 import fsp from "node:fs/promises";
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 import { join } from "pathe";
 
-const _static = defineFastnodePreset(
+const _static = defineNitroPreset(
   {
     static: true,
     output: {
@@ -22,7 +22,7 @@ const _static = defineFastnodePreset(
   }
 );
 
-const githubPages = defineFastnodePreset(
+const githubPages = defineNitroPreset(
   {
     extends: "static",
     commands: {
@@ -36,8 +36,8 @@ const githubPages = defineFastnodePreset(
       ],
     },
     hooks: {
-      async compiled(fastnode) {
-        await fsp.writeFile(join(fastnode.options.output.publicDir, ".nojekyll"), "");
+      async compiled(nitro) {
+        await fsp.writeFile(join(nitro.options.output.publicDir, ".nojekyll"), "");
       },
     },
   },
@@ -47,7 +47,7 @@ const githubPages = defineFastnodePreset(
   }
 );
 
-const gitlabPages = defineFastnodePreset(
+const gitlabPages = defineNitroPreset(
   {
     extends: "static",
     prerender: {

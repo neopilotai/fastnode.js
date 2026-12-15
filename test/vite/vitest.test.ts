@@ -5,17 +5,17 @@ import { execa } from "execa";
 import { join } from "pathe";
 import { afterAll, describe, expect, test } from "vitest";
 
-// Vitest runs test files in the `fastnode` Vite environment, without starting the dev worker.
+// Vitest runs test files in the `nitro` Vite environment, without starting the dev worker.
 describe("vite: vitest", () => {
   const rootDir = fileURLToPath(new URL("./vitest-fixture", import.meta.url));
-  const tmpDir = mkdtempSync(join(tmpdir(), "fastnode-vitest-"));
+  const tmpDir = mkdtempSync(join(tmpdir(), "nitro-vitest-"));
 
   afterAll(() => {
     rmSync(tmpDir, { recursive: true, force: true });
     rmSync(join(rootDir, "node_modules"), { recursive: true, force: true });
   });
 
-  test("runs tests against the fastnode runtime", async () => {
+  test("runs tests against the nitro runtime", async () => {
     await runFixture([]);
   }, 60_000);
 
@@ -51,7 +51,7 @@ describe("vite: vitest", () => {
       ],
       {
         cwd: rootDir,
-        env: { ...env, FASTNODE_TEST_CLOSE_LOG: logFile },
+        env: { ...env, NITRO_TEST_CLOSE_LOG: logFile },
         extendEnv: false,
         reject: false,
       }
@@ -63,7 +63,7 @@ describe("vite: vitest", () => {
         .map((t: any) => `${t.fullName}: ${t.failureMessages.join("\n")}`)
     );
     expect(failures, stdout + stderr).toEqual([]);
-    expect(results.numPassedTests).toBe(7);
+    expect(results.numPassedTests).toBe(8);
     expect(results.success).toBe(true);
     // One app per test file that uses it (`node.spec.ts` does not)
     expect(readFileSync(logFile, "utf8")).toBe("runtime:close:200\n".repeat(3));

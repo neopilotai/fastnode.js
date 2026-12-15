@@ -1,5 +1,5 @@
-import type { FastnodeServerEntry } from "fastnode/types";
+import type { NitroServerEntry } from "nitro/types";
 
-export function defineServerEntry(entry: FastnodeServerEntry): FastnodeServerEntry {
+export function defineServerEntry(entry: NitroServerEntry): NitroServerEntry {
   return entry;
 }

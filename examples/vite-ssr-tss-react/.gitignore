@@ -7,7 +7,7 @@ yarn.lock
 .env
 .vercel
 .output
-.fastnode
+.nitro
 /build/
 /api/
 /server/build

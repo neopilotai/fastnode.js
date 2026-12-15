@@ -1,7 +1,7 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import type { H3Event } from "h3";
 import { HTTPError } from "h3";
-import { presetsDir } from "#fastnode/meta";
+import { presetsDir } from "#nitro/meta";
 import { resolveModulePath } from "exsolve";
 import { joinURL } from "ufo";
 import { isLocalDevRequest } from "../../dev/_request.ts";
@@ -18,7 +18,7 @@ import type { VercelFunctionTrigger, VercelSchedule } from "./types.ts";
 
 /** Dev-only route that `vercel dev` fetches to register the schedules with its broker. */
 const DEV_MANIFEST_ROUTE = "/_vercel/dev-manifest";
-const DEV_MANIFEST_ID = "#fastnode/virtual/vercel-dev-manifest";
+const DEV_MANIFEST_ID = "#nitro/virtual/vercel-dev-manifest";
 
 export interface VercelDevManifest {
   /** Functions with a deployment identity, and where the dev server serves them. Empty in `public` mode. */
@@ -28,7 +28,7 @@ export interface VercelDevManifest {
     invocation: { type: "http"; pathname: string };
     experimentalTriggers: VercelFunctionTrigger[];
   }[];
-  /** Build Output API `schedules` keyed by name, as emitted by `fastnode build`. */
+  /** Build Output API `schedules` keyed by name, as emitted by `nitro build`. */
   schedules: Record<string, VercelSchedule>;
 }
 
@@ -43,13 +43,13 @@ export interface VercelDevManifest {
  * broker, serves the scheduled task handler and hands scheduling over to the broker.
  *
  */
-export async function vercelDevModule(fastnode: Fastnode) {
-  if (!fastnode.options.dev) {
+export async function vercelDevModule(nitro: Nitro) {
+  if (!nitro.options.dev) {
     return;
   }
 
-  setupVercelSchedulesDev(fastnode);
-  setupVercelQueuesDev(fastnode);
+  setupVercelSchedulesDev(nitro);
+  setupVercelQueuesDev(nitro);
 }
 
 /**
@@ -57,14 +57,14 @@ export async function vercelDevModule(fastnode: Fastnode) {
  * scheduled tasks with its local Schedules broker, and the handler the broker invokes. The
  * broker then owns task scheduling instead of the in-process scheduler.
  */
-export function setupVercelSchedulesDev(fastnode: Fastnode) {
+export function setupVercelSchedulesDev(nitro: Nitro) {
   if (!process.env.VERCEL_SCHEDULE_DEV_API_VERSION) {
     return;
   }
 
-  fastnode.options.virtual[DEV_MANIFEST_ID] = () =>
-    /* js */ `export default () => (${JSON.stringify(getVercelDevManifest(fastnode))});`;
-  fastnode.options.handlers.push({
+  nitro.options.virtual[DEV_MANIFEST_ID] = () =>
+    /* js */ `export default () => (${JSON.stringify(getVercelDevManifest(nitro))});`;
+  nitro.options.handlers.push({
     route: DEV_MANIFEST_ROUTE,
     method: "GET",
     lazy: true,
@@ -72,40 +72,40 @@ export function setupVercelSchedulesDev(fastnode: Fastnode) {
   });
 
   const localRoutes = [DEV_MANIFEST_ROUTE];
-  const mode = getVercelSchedulesMode(fastnode.options);
+  const mode = getVercelSchedulesMode(nitro.options);
   if (mode) {
-    localRoutes.push(registerScheduleHandler(fastnode, mode));
+    localRoutes.push(registerScheduleHandler(nitro, mode));
     // The broker invokes the handler on schedule, so the in-process scheduler must not.
-    fastnode.options.scheduler.runner = false;
-    fastnode.logger
+    nitro.options.scheduler.runner = false;
+    nitro.logger
       .withTag("vercel")
       .info("Scheduled tasks are run by the `vercel dev` Schedules broker.");
   }
-  assertLocalDevRoutes(fastnode, localRoutes);
+  assertLocalDevRoutes(nitro, localRoutes);
 }
 
-function setupVercelQueuesDev(fastnode: Fastnode) {
-  const triggers = fastnode.options.vercel?.queues?.triggers;
+function setupVercelQueuesDev(nitro: Nitro) {
+  const triggers = nitro.options.vercel?.queues?.triggers;
   if (!triggers?.length) {
     return;
   }
 
-  if (fastnode.options.devServer.runner !== "vercel") {
+  if (nitro.options.devServer.runner !== "vercel") {
     throw new Error(
-      `[vercel:queue] Local queue delivery requires the \`vercel\` dev runner, but \`devServer.runner\` is set to "${fastnode.options.devServer.runner}". Remove the \`devServer.runner\` override in your \`fastnode.config.ts\` or set it explicitly to \`"vercel"\`.`
+      `[vercel:queue] Local queue delivery requires the \`vercel\` dev runner, but \`devServer.runner\` is set to "${nitro.options.devServer.runner}". Remove the \`devServer.runner\` override in your \`nitro.config.ts\` or set it explicitly to \`"vercel"\`.`
     );
   }
 
   // Propagate triggers to the runtime plugin via runtimeConfig.
-  fastnode.options.runtimeConfig.vercel = {
-    ...fastnode.options.runtimeConfig.vercel,
+  nitro.options.runtimeConfig.vercel = {
+    ...nitro.options.runtimeConfig.vercel,
     queues: {
       triggers: triggers.map((t) => ({ ...t })),
     },
   };
 
-  fastnode.options.plugins = fastnode.options.plugins || [];
-  fastnode.options.plugins.unshift(
+  nitro.options.plugins = nitro.options.plugins || [];
+  nitro.options.plugins.unshift(
     resolveModulePath("./vercel/runtime/queue.dev", {
       from: presetsDir,
       extensions: [".mjs", ".ts"],
@@ -114,21 +114,18 @@ function setupVercelQueuesDev(fastnode: Fastnode) {
 }
 
 /** The functions and schedules that `vercel dev` registers with its local Schedules broker. */
-function getVercelDevManifest(fastnode: Fastnode): VercelDevManifest {
-  const schedules = getVercelBuildOutputSchedules(fastnode);
-  if (
-    Object.keys(schedules).length === 0 ||
-    getVercelSchedulesMode(fastnode.options) === "public"
-  ) {
+function getVercelDevManifest(nitro: Nitro): VercelDevManifest {
+  const schedules = getVercelBuildOutputSchedules(nitro);
+  if (Object.keys(schedules).length === 0 || getVercelSchedulesMode(nitro.options) === "public") {
     return { functions: [], schedules };
   }
   return {
     functions: [
       {
-        outputPath: getScheduleFunctionPath(fastnode),
+        outputPath: getScheduleFunctionPath(nitro),
         invocation: {
           type: "http",
-          pathname: joinURL(fastnode.options.baseURL, SCHEDULE_HANDLER_ROUTE),
+          pathname: joinURL(nitro.options.baseURL, SCHEDULE_HANDLER_ROUTE),
         },
         experimentalTriggers: [SCHEDULE_TRIGGER],
       },
@@ -139,9 +136,9 @@ function getVercelDevManifest(fastnode: Fastnode): VercelDevManifest {
 
 /**
  * Rejects non-local requests to the dev-only routes before they reach the worker, like the
- * `/_fastnode/tasks` routes: the dev server binds all interfaces by default.
+ * `/_nitro/tasks` routes: the dev server binds all interfaces by default.
  */
-function assertLocalDevRoutes(fastnode: Fastnode, routes: string[]) {
+function assertLocalDevRoutes(nitro: Nitro, routes: string[]) {
   const assertLocal = (event: H3Event) => {
     if (!isLocalDevRequest(event)) {
       throw new HTTPError({ statusText: "Forbidden IP", status: 403 });
@@ -149,8 +146,8 @@ function assertLocalDevRoutes(fastnode: Fastnode, routes: string[]) {
   };
   for (const route of routes) {
     for (const pattern of [route, joinURL(route, "**")]) {
-      fastnode.options.devHandlers.push({
-        route: joinURL(fastnode.options.baseURL, pattern),
+      nitro.options.devHandlers.push({
+        route: joinURL(nitro.options.baseURL, pattern),
         middleware: true,
         handler: assertLocal,
       });

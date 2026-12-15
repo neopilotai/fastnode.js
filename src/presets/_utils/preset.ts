@@ -1,12 +1,12 @@
-import type { FastnodePreset, FastnodePresetMeta } from "fastnode/types";
+import type { NitroPreset, NitroPresetMeta } from "nitro/types";
 
-import { presetsDir } from "#fastnode/meta";
+import { presetsDir } from "#nitro/meta";
 import { resolve } from "node:path";
 
-export function defineFastnodePreset<P extends FastnodePreset, M extends FastnodePresetMeta>(
+export function defineNitroPreset<P extends NitroPreset, M extends NitroPresetMeta>(
   preset: P,
   meta?: M
-): P & { _meta: FastnodePresetMeta } {
+): P & { _meta: NitroPresetMeta } {
   if (typeof preset !== "function" && preset.entry && preset.entry.startsWith(".")) {
     preset.entry = resolve(presetsDir, preset.entry);
   }

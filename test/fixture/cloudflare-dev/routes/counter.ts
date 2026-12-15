@@ -1,4 +1,4 @@
-import { defineHandler } from "fastnode";
+import { defineHandler } from "nitro";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 
 export default defineHandler((event) => {

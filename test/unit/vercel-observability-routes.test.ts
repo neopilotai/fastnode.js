@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type {
-  Fastnode,
-  FastnodeEventHandler,
-  NormalizedRouteRules,
-  PrerenderRoute,
-} from "fastnode/types";
+import type { Nitro, NitroEventHandler, NormalizedRouteRules, PrerenderRoute } from "nitro/types";
 
 import { getObservabilityRoutes } from "../../src/presets/vercel/utils.ts";
 
-function createFastnodeStub(opts: {
+function createNitroStub(opts: {
   compatibilityDate?: string;
-  handlers?: FastnodeEventHandler[];
+  handlers?: NitroEventHandler[];
   ssrRoutes?: string[];
   prerenderedRoutes?: PrerenderRoute[];
   routeRules?: Record<string, NormalizedRouteRules>;
-}): Fastnode {
+}): Nitro {
   return {
     scannedHandlers: opts.handlers || [],
     _prerenderedRoutes: opts.prerenderedRoutes,
@@ -24,16 +19,16 @@ function createFastnodeStub(opts: {
       ssrRoutes: opts.ssrRoutes || [],
       routeRules: opts.routeRules || {},
     },
-  } as unknown as Fastnode;
+  } as unknown as Nitro;
 }
 
-const dests = (fastnode: Fastnode) => getObservabilityRoutes(fastnode).map((route) => route.dest);
+const dests = (nitro: Nitro) => getObservabilityRoutes(nitro).map((route) => route.dest);
 
 describe("getObservabilityRoutes", () => {
   it("creates routes regardless of the compatibility date", () => {
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           compatibilityDate: "2024-04-03",
           handlers: [{ route: "/foo", handler: "foo.ts" }],
         })
@@ -44,7 +39,7 @@ describe("getObservabilityRoutes", () => {
   it("creates a route per handler, most specific first", () => {
     expect(
       getObservabilityRoutes(
-        createFastnodeStub({
+        createNitroStub({
           handlers: [
             { route: "/**", handler: "catch-all.ts" },
             { route: "/blog/:slug", handler: "blog.ts" },
@@ -66,7 +61,7 @@ describe("getObservabilityRoutes", () => {
 
   it("maps a `*` catch-all segment to a catch-all dest", () => {
     expect(
-      dests(createFastnodeStub({ handlers: [{ route: "/api/test/*/foo", handler: "hello.ts" }] }))
+      dests(createNitroStub({ handlers: [{ route: "/api/test/*/foo", handler: "hello.ts" }] }))
     ).toEqual(["api/test/[...]/foo"]);
   });
 
@@ -76,7 +71,7 @@ describe("getObservabilityRoutes", () => {
   it("skips routes served by a prerendered file", () => {
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           handlers: [
             { route: "/prerendered", handler: "prerendered.ts" },
             { route: "/dynamic", handler: "dynamic.ts" },
@@ -90,7 +85,7 @@ describe("getObservabilityRoutes", () => {
   it("skips prerendered ssrRoutes and explicit handlers alike", () => {
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           ssrRoutes: ["/from-ssr-routes"],
           handlers: [{ route: "/from-handlers", handler: "handler.ts" }],
           prerenderedRoutes: [
@@ -107,7 +102,7 @@ describe("getObservabilityRoutes", () => {
   it("matches prerendered routes regardless of a trailing slash", () => {
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           handlers: [{ route: "/slash", handler: "slash.ts" }],
           prerenderedRoutes: [{ route: "/slash/", fileName: "/slash/index.html" }],
         })
@@ -115,7 +110,7 @@ describe("getObservabilityRoutes", () => {
     ).toEqual([]);
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           handlers: [{ route: "/slash/", handler: "slash.ts" }],
           prerenderedRoutes: [{ route: "/slash", fileName: "/slash.html" }],
         })
@@ -127,7 +122,7 @@ describe("getObservabilityRoutes", () => {
   it("skips the root route when it is prerendered", () => {
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           handlers: [{ route: "/", handler: "index.ts" }],
           prerenderedRoutes: [{ route: "/", fileName: "/index.html" }],
         })
@@ -140,7 +135,7 @@ describe("getObservabilityRoutes", () => {
   it("keeps dynamic routes with prerendered leaves", () => {
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           handlers: [
             { route: "/blog/:slug", handler: "blog.ts" },
             { route: "/docs/**", handler: "docs.ts" },
@@ -157,7 +152,7 @@ describe("getObservabilityRoutes", () => {
   it("keeps routes whose prerendered file was not written", () => {
     expect(
       dests(
-        createFastnodeStub({
+        createNitroStub({
           handlers: [{ route: "/failed", handler: "failed.ts" }],
           prerenderedRoutes: [{ route: "/failed" }],
         })
@@ -166,17 +161,17 @@ describe("getObservabilityRoutes", () => {
   });
 
   it("keeps routes without prerendering", () => {
-    expect(dests(createFastnodeStub({ handlers: [{ route: "/foo", handler: "foo.ts" }] }))).toEqual(
-      ["foo"]
-    );
+    expect(dests(createNitroStub({ handlers: [{ route: "/foo", handler: "foo.ts" }] }))).toEqual([
+      "foo",
+    ]);
   });
 
-  // https://github.com/khulnasoft/fastnode/issues/4447
+  // https://github.com/nitrojs/nitro/issues/4447
   describe("ISR route rules", () => {
     it("skips static, dynamic and catch-all routes with an ISR rule", () => {
       expect(
         dests(
-          createFastnodeStub({
+          createNitroStub({
             handlers: [
               { route: "/schedule", handler: "schedule.ts" },
               { route: "/users/:id", handler: "user.ts" },
@@ -195,7 +190,7 @@ describe("getObservabilityRoutes", () => {
     it("skips routes covered by a wildcard ISR rule", () => {
       expect(
         dests(
-          createFastnodeStub({
+          createNitroStub({
             handlers: [{ route: "/users/:id", handler: "user.ts" }],
             routeRules: { "/users/**": { isr: 60 } },
           })
@@ -206,7 +201,7 @@ describe("getObservabilityRoutes", () => {
     it("keeps routes only partly covered by an ISR rule", () => {
       expect(
         dests(
-          createFastnodeStub({
+          createNitroStub({
             handlers: [{ route: "/users/**", handler: "users.ts" }],
             routeRules: { "/users/:id": { isr: 60 } },
           })
@@ -217,7 +212,7 @@ describe("getObservabilityRoutes", () => {
     it("keeps routes whose rules do not enable ISR", () => {
       expect(
         dests(
-          createFastnodeStub({
+          createNitroStub({
             handlers: [
               { route: "/users/:id", handler: "user.ts" },
               { route: "/plain", handler: "plain.ts" },

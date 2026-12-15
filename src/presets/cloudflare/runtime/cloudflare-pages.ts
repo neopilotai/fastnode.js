@@ -1,4 +1,4 @@
-import "#fastnode/virtual/polyfills";
+import "#nitro/virtual/polyfills";
 import type {
   Request as CFRequest,
   EventContext,
@@ -6,10 +6,10 @@ import type {
 } from "@cloudflare/workers-types";
 import wsAdapter from "crossws/adapters/cloudflare";
 
-import { useFastnodeApp } from "fastnode/app";
-import { isPublicAssetURL } from "#fastnode/virtual/public-assets";
-import { runCronTasks } from "#fastnode/runtime/task";
-import { resolveWebsocketHooks } from "#fastnode/runtime/app";
+import { useNitroApp } from "nitro/app";
+import { isPublicAssetURL } from "#nitro/virtual/public-assets";
+import { runCronTasks } from "#nitro/runtime/task";
+import { resolveWebsocketHooks } from "#nitro/runtime/app";
 
 import { augmentReq, fetchPublicAsset } from "./_module-handler.ts";
 
@@ -26,7 +26,7 @@ interface CFPagesEnv {
   [key: string]: any;
 }
 
-const fastnodeApp = useFastnodeApp();
+const nitroApp = useNitroApp();
 
 const ws = import.meta._websocket ? wsAdapter({ resolve: resolveWebsocketHooks }) : undefined;
 
@@ -48,7 +48,7 @@ export default {
       return fetchPublicAsset(env.ASSETS, cfReq);
     }
 
-    return fastnodeApp.fetch(cfReq as any);
+    return nitroApp.fetch(cfReq as any);
   },
   scheduled(event: any, env: CFPagesEnv, context: ExecutionContext) {
     if (import.meta._tasks) {
@@ -61,7 +61,9 @@ export default {
               context,
             },
           },
-          payload: {},
+          payload: {
+            scheduledTime: event.scheduledTime,
+          },
         })
       );
     }

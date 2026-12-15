@@ -1,4 +1,4 @@
-import { defineHandler } from "fastnode";
-import { fetchViteEnv } from "fastnode/vite/runtime";
+import { defineHandler } from "nitro";
+import { fetchService } from "nitro/services";
 
-export default defineHandler((event) => fetchViteEnv("api", event.req as Request));
+export default defineHandler((event) => fetchService("api", event.req as Request));

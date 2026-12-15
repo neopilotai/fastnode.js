@@ -1,25 +1,30 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
-export default function app(fastnode: Fastnode) {
+export default function app(nitro: Nitro) {
   return {
-    id: "#fastnode/virtual/app",
+    id: "#nitro/virtual/app",
     template: () => {
-      const hasRoutes = fastnode.routing.routes.hasRoutes();
-      const hasRouteRules = fastnode.routing.routeRules.hasRoutes();
-      const hasRoutedMiddleware = fastnode.routing.routedMiddleware.hasRoutes();
-      const hasGlobalMiddleware = fastnode.routing.globalMiddleware.length > 0;
-      const hasPlugins = fastnode.options.plugins.length > 0;
-      const hasHooks = fastnode.options.features?.runtimeHooks ?? hasPlugins;
-      const hasAsyncContext = !!fastnode.options.experimental.asyncContext;
-      const routeMethods = [
-        ...new Set(
-          fastnode.routing.routes.routes.filter((r) => r.method).map((r) => r.method.toUpperCase())
-        ),
-      ].sort();
-      const hasMethodRoutes = routeMethods.length > 0;
+      const hasRoutes = nitro.routing.routes.hasRoutes();
+      const hasRouteRules = nitro.routing.routeRules.hasRoutes();
+      const hasRoutedMiddleware = nitro.routing.routedMiddleware.hasRoutes();
+      const hasGlobalMiddleware = nitro.routing.globalMiddleware.length > 0;
+      const hasPlugins = nitro.options.plugins.length > 0;
+      const hasHooks = nitro.options.features?.runtimeHooks ?? hasPlugins;
+      const hasAsyncContext = !!nitro.options.experimental.asyncContext;
+      const routeMethods = new Set(
+        nitro.routing.routes.routes.filter((r) => r.method).map((r) => r.method.toUpperCase())
+      );
+      // `GET` routes also match `HEAD` (unless opted out), so `405` responses list it too
+      if (routeMethods.has("GET")) {
+        routeMethods.add("HEAD");
+      }
+      const allowMethods = [...routeMethods].sort();
+      const hasMethodRoutes = allowMethods.length > 0;
+      const hasWebSocketRoutes = nitro.routing.webSocketRoutes.hasRoutes();
 
       const routingImports = [
         hasRoutes && "findRoute",
+        hasWebSocketRoutes && "findWebSocketRoute",
         hasRoutedMiddleware && "findRoutedMiddleware",
         hasGlobalMiddleware && "globalMiddleware",
       ].filter(Boolean);
@@ -29,15 +34,15 @@ export default function app(fastnode: Fastnode) {
 
       imports.push(
         `import { H3Core } from "h3";`,
-        `import errorHandler from "#fastnode/virtual/error-handler";`
+        `import errorHandler from "#nitro/virtual/error-handler";`
       );
 
-      // --- createFastnodeApp() ---
+      // --- createNitroApp() ---
 
-      code.push(``, `export function createFastnodeApp() {`);
+      code.push(``, `export function createNitroApp() {`);
 
       if (hasHooks) {
-        imports.push(`import { HookableCore } from "#fastnode/runtime/hookable";`);
+        imports.push(`import { HookableCore } from "#nitro/runtime/hookable";`);
         code.push(`  const hooks = new HookableCore();`);
       }
 
@@ -51,7 +56,7 @@ export default function app(fastnode: Fastnode) {
       }
       code.push(
         `    if (errorCtx?.event) {`,
-        `      const errors = errorCtx.event.req.context?.fastnode?.errors;`,
+        `      const errors = errorCtx.event.req.context?.nitro?.errors;`,
         `      if (errors) {`,
         `        errors.push({ error, context: errorCtx });`,
         `      }`
@@ -91,18 +96,18 @@ export default function app(fastnode: Fastnode) {
         ``,
         `  let appHandler = (req) => {`,
         `    req.context ||= {};`,
-        `    req.context.fastnode = req.context.fastnode || { errors: [] };`,
+        `    req.context.nitro = req.context.nitro || { errors: [] };`,
         `    return h3App.fetch(req);`,
         `  };`
       );
 
       if (hasAsyncContext) {
-        imports.push(`import { fastnodeAsyncContext } from "#fastnode/runtime/context";`);
+        imports.push(`import { nitroAsyncContext } from "#nitro/runtime/context";`);
         code.push(
           ``,
           `  const originalHandler = appHandler;`,
           `  appHandler = (req) => {`,
-          `    return fastnodeAsyncContext.callAsync({ request: req }, () => originalHandler(req));`,
+          `    return nitroAsyncContext.callAsync({ request: req }, () => originalHandler(req));`,
           `  };`
         );
       }
@@ -118,14 +123,13 @@ export default function app(fastnode: Fastnode) {
         `}`
       );
 
-      // --- initFastnodePlugins() ---
+      // --- initNitroPlugins() ---
 
-      code.push(``, `export function initFastnodePlugins(app) {`);
+      code.push(``, `export function initNitroPlugins(app) {`);
       if (hasPlugins) {
         imports.push(
-          `import { plugins } from "#fastnode/virtual/plugins";`,
-          `import { initAsyncPlugins } from "#fastnode/runtime/async-plugins";`,
-          `import { h3ResetDispatcher } from "#fastnode/runtime/compatibility/h3";`
+          `import { plugins } from "#nitro/virtual/plugins";`,
+          `import { initAsyncPlugins } from "#nitro/runtime/async-plugins";`
         );
         code.push(
           `  for (let i = 0; i < plugins.length; i++) {`,
@@ -143,7 +147,7 @@ export default function app(fastnode: Fastnode) {
           // h3 composes `~middleware` into a dispatcher on first dispatch and
           // never re-reads it. A plugin may have dispatched already (warm-up
           // fetch) before a later plugin (e.g. tracing) touched the chain.
-          `  h3ResetDispatcher(app.h3);`
+          `  app.h3["~dispatch"] = app.h3["~composed"] = undefined;`
         );
       }
       code.push(`  return app;`, `}`);
@@ -151,27 +155,25 @@ export default function app(fastnode: Fastnode) {
       // --- createH3App() ---
 
       if (routingImports.length) {
-        imports.push(`import { ${routingImports.join(", ")} } from "#fastnode/virtual/routing";`);
+        imports.push(`import { ${routingImports.join(", ")} } from "#nitro/virtual/routing";`);
       }
 
       code.push(``, `function createH3App(config) {`, `  const h3App = new H3Core(config);`);
       // `~findRoute` runs before dispatch on the original pathname, so route
       // rules are resolved there and `event.context.routeRules` is populated for
       // every middleware, including ones plugins unshift onto `~middleware`.
-      if (hasRoutes || hasRouteRules) {
+      if (hasRoutes || hasRouteRules || hasWebSocketRoutes) {
         code.push(`  h3App["~findRoute"] = (event) => {`);
         if (hasRouteRules) {
           code.push(
             `    event.context.routeRules = getRouteRules(event.req.method, event.url.pathname).routeRules;`
           );
         }
-        if (hasRoutes) {
-          // `HEAD` is served by the `GET` route unless a `HEAD` route matches
-          // (a method-agnostic match, such as a catch-all, would hide the `GET` one).
+        if (hasWebSocketRoutes) {
           code.push(
-            `    if (event.req.method === "HEAD") {`,
-            `      const route = findRoute("HEAD", event.url.pathname);`,
-            `      return route?.data.method ? route : findRoute("GET", event.url.pathname);`,
+            `    if (event.req.headers.get("upgrade")?.toLowerCase() === "websocket") {`,
+            `      const route = findWebSocketRoute("", event.url.pathname);`,
+            `      if (route) return route;`,
             `    }`
           );
         }
@@ -195,27 +197,24 @@ export default function app(fastnode: Fastnode) {
         hasMethodRoutes && "createMethodNotAllowedMatcher",
       ].filter(Boolean);
       if (runtimeAppImports.length) {
-        imports.push(`import { ${runtimeAppImports.join(", ")} } from "#fastnode/runtime/app";`);
-      }
-      if (hasRouteRules || hasGlobalMiddleware || hasRoutedMiddleware) {
-        imports.push(`import { h3PushMiddleware } from "#fastnode/runtime/compatibility/h3";`);
+        imports.push(`import { ${runtimeAppImports.join(", ")} } from "#nitro/runtime/app";`);
       }
       if (hasMethodRoutes) {
         code.push(
-          `  const findMethodNotAllowed = createMethodNotAllowedMatcher(findRoute, ${JSON.stringify(routeMethods)});`
+          `  const findMethodNotAllowed = createMethodNotAllowedMatcher(findRoute, ${JSON.stringify(allowMethods)});`
         );
       }
       if (hasRouteRules) {
-        code.push(`  h3PushMiddleware(h3App, [createRouteRulesMiddleware()]);`);
+        code.push(`  h3App["~middleware"].push(createRouteRulesMiddleware());`);
       }
       if (hasGlobalMiddleware) {
-        code.push(`  h3PushMiddleware(h3App, globalMiddleware);`);
+        code.push(`  h3App["~middleware"].push(...globalMiddleware);`);
       }
       if (hasRoutedMiddleware) {
-        code.push(`  h3PushMiddleware(h3App, [createRoutedMiddleware(findRoutedMiddleware)]);`);
+        code.push(`  h3App["~middleware"].push(createRoutedMiddleware(findRoutedMiddleware));`);
       }
       if (hasRouteRules) {
-        code.push(`  h3PushMiddleware(h3App, [createCacheRuleMiddleware()]);`);
+        code.push(`  h3App["~middleware"].push(createCacheRuleMiddleware());`);
       }
       code.push(`  return h3App;`, `}`);
 

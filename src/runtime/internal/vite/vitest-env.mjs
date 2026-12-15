@@ -2,20 +2,20 @@
 
 /** @type {import("vitest/environments").Environment} */
 export default {
-  name: "fastnode",
-  viteEnvironment: "fastnode",
+  name: "nitro",
+  viteEnvironment: "nitro",
   setup() {
     return {
       async teardown() {
         // Read the descriptor: the lazy getter (see `vitest-setup.mjs`) would create the app
-        const fastnodeApp = Object.getOwnPropertyDescriptor(
-          globalThis.__fastnode__ || {},
+        const nitroApp = Object.getOwnPropertyDescriptor(
+          globalThis.__nitro__ || {},
           "default"
         )?.value;
         try {
-          await fastnodeApp?.hooks?.callHook("close");
+          await nitroApp?.hooks?.callHook("close");
         } finally {
-          delete globalThis.__fastnode__?.default;
+          delete globalThis.__nitro__?.default;
         }
       },
     };

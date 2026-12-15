@@ -1,8 +1,8 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
-export default function polyfills(_fastnode: Fastnode, polyfills: string[]) {
+export default function polyfills(_nitro: Nitro, polyfills: string[]) {
   return {
-    id: "#fastnode/virtual/polyfills",
+    id: "#nitro/virtual/polyfills",
     moduleSideEffects: true,
     template: () => {
       return (

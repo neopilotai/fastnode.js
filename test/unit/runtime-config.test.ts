@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { normalizeRuntimeConfig } from "../../src/config/resolver/runtime-config.ts";
-import type { FastnodeConfig } from "fastnode/types";
+import { normalizeRuntimeConfig } from "../../src/config/resolvers/runtime-config.ts";
+import type { NitroConfig } from "nitro/types";
 
 const defaultRuntimeConfig = {
   textProperty: "value",
@@ -21,7 +21,7 @@ const defaultRuntimeConfig = {
   ],
 };
 
-const fastnodeConfig: FastnodeConfig = {
+const nitroConfig: NitroConfig = {
   runtimeConfig: defaultRuntimeConfig,
   baseURL: "https://example.com",
   experimental: {
@@ -32,17 +32,17 @@ const fastnodeConfig: FastnodeConfig = {
 describe("normalizeRuntimeConfig", () => {
   it("should not warn on a serializable runtime config", () => {
     const warnSpy = vi.spyOn(console, "warn");
-    normalizeRuntimeConfig(fastnodeConfig);
+    normalizeRuntimeConfig(nitroConfig);
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it("should not warn when primitive prototype is changed", () => {
     const warnSpy = vi.spyOn(console, "warn");
 
-    // https://github.com/khulnasoft/fastnode/pull/2902
+    // https://github.com/nitrojs/nitro/pull/2902
     (String.prototype as any).brokenFunction = () => undefined;
 
-    normalizeRuntimeConfig(fastnodeConfig);
+    normalizeRuntimeConfig(nitroConfig);
     expect(warnSpy).not.toHaveBeenCalled();
 
     delete (String.prototype as any).brokenFunction;
@@ -52,7 +52,7 @@ describe("normalizeRuntimeConfig", () => {
     // const originalWarn = console.warn;
     const spyWarn = (console.warn = vi.fn());
     normalizeRuntimeConfig({
-      ...fastnodeConfig,
+      ...nitroConfig,
       runtimeConfig: {
         ...defaultRuntimeConfig,
         brokenProperty: new Map(),

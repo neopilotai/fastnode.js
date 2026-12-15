@@ -1,4 +1,4 @@
-import { defineErrorHandler } from "fastnode";
+import { defineErrorHandler } from "nitro";
 
 export default defineErrorHandler((error, _event) => {
   return new Response(`Custom Error Handler: ${error.message}`, {

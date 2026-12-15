@@ -1,8 +1,8 @@
 import "./_runtime_warn.ts";
 
-import type { FastnodeAppPlugin } from "fastnode/types";
+import type { NitroAppPlugin } from "nitro/types";
 
-declare const plugin: FastnodeAppPlugin;
+declare const plugin: NitroAppPlugin;
 export default plugin;
 
 export declare const tracingSrvxPlugins: Array<() => any>;

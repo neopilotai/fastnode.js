@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { rm, mkdir } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { createFastnode, build, prepare } from "fastnode/builder";
+import { createNitro, build, prepare } from "nitro/builder";
 
 const fixtureDir = fileURLToPath(new URL("./alias-precedence-fixture", import.meta.url));
 const tmpDir = fileURLToPath(new URL("./alias-precedence-fixture/.tmp", import.meta.url));
@@ -16,15 +16,15 @@ describe("alias-precedence", () => {
         outDir = join(tmpDir, builder);
         await rm(outDir, { recursive: true, force: true });
         await mkdir(outDir, { recursive: true });
-        const fastnode = await createFastnode({
+        const nitro = await createNitro({
           rootDir: fixtureDir,
           output: { dir: outDir },
           // @ts-expect-error for testing
           __vitePkg__: builder,
           builder: builder === "vite" ? "vite" : builder,
         });
-        await prepare(fastnode);
-        await build(fastnode);
+        await prepare(nitro);
+        await build(nitro);
       });
 
       it("uses the most specific alias key", async () => {

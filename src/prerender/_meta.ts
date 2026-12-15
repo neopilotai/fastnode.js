@@ -1,14 +1,14 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
 export type PrerenderMeta = Record<string, { contentType?: string }>;
 
-const prerenderMetas = new WeakMap<Fastnode, PrerenderMeta>();
+const prerenderMetas = new WeakMap<Nitro, PrerenderMeta>();
 
-export function getPrerenderMeta(fastnode: Fastnode): PrerenderMeta {
-  let meta = prerenderMetas.get(fastnode);
+export function getPrerenderMeta(nitro: Nitro): PrerenderMeta {
+  let meta = prerenderMetas.get(nitro);
   if (!meta) {
     meta = {};
-    prerenderMetas.set(fastnode, meta);
+    prerenderMetas.set(nitro, meta);
   }
   return meta;
 }

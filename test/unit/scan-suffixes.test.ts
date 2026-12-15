@@ -2,13 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  scanMiddleware,
-  scanPlugins,
-  scanServerRoutes,
-  scanTasks,
-} from "../../src/core/application/scan.ts";
-import type { Fastnode } from "fastnode/types";
+import { scanMiddleware, scanPlugins, scanServerRoutes, scanTasks } from "../../src/scan.ts";
+import type { Nitro } from "nitro/types";
 
 let dir: string;
 
@@ -20,18 +15,18 @@ function write(...paths: string[]) {
   }
 }
 
-const fastnode = (options: Record<string, unknown> = {}) =>
+const nitro = (options: Record<string, unknown> = {}) =>
   ({
     options: { scanDirs: [dir], ignore: [], ...options },
     logger: { error: vi.fn(), warn: vi.fn() },
-  }) as unknown as Fastnode;
+  }) as unknown as Nitro;
 
-const routes = async (n = fastnode()) =>
+const routes = async (n = nitro()) =>
   (await scanServerRoutes(n, "routes")).map((r) => [r.route, r.method, r.env].filter(Boolean));
 
 describe("scan suffixes", () => {
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "fastnode-scan-"));
+    dir = mkdtempSync(join(tmpdir(), "nitro-scan-"));
   });
 
   afterEach(() => {
@@ -53,6 +48,16 @@ describe("scan suffixes", () => {
     ]);
   });
 
+  it("parses the `.ws` suffix", async () => {
+    write("routes/chat.ws.ts", "routes/chat.get.ts", "routes/live.ws.dev.ts");
+    const scanned = await scanServerRoutes(nitro(), "routes");
+    expect(scanned.map((r) => [r.route, r.method, r.ws, r.env])).toEqual([
+      ["/chat", "get", undefined, undefined],
+      ["/chat", undefined, true, undefined],
+      ["/live", undefined, true, "dev"],
+    ]);
+  });
+
   it("keeps known file extensions and custom suffixes", async () => {
     write(
       "routes/sitemap.xml.ts",
@@ -62,7 +67,7 @@ describe("scan suffixes", () => {
       "routes/hello.world.ts",
       "routes/[...].ts"
     );
-    expect(await routes(fastnode({ scanSuffixes: ["world"] }))).toEqual([
+    expect(await routes(nitro({ scanSuffixes: ["world"] }))).toEqual([
       ["/**"],
       ["/docs/:slug.md", "get"],
       ["/hello.world"],
@@ -87,8 +92,8 @@ describe("scan suffixes", () => {
 
   it("reserves env suffixes in plugins and tasks", async () => {
     write("plugins/log.dev.ts", "tasks/db/seed.prod.ts");
-    await expect(scanPlugins(fastnode())).rejects.toThrow("not supported in `plugins/`");
-    await expect(scanTasks(fastnode())).rejects.toThrow("not supported in `tasks/`");
+    await expect(scanPlugins(nitro())).rejects.toThrow("not supported in `plugins/`");
+    await expect(scanTasks(nitro())).rejects.toThrow("not supported in `tasks/`");
   });
 
   it("keeps names after a numeric order prefix", async () => {
@@ -99,7 +104,7 @@ describe("scan suffixes", () => {
       "middleware/a/1.cors.ts",
       "routes/1.foo.ts"
     );
-    expect((await scanMiddleware(fastnode())).map((m) => m.handler.slice(dir.length + 1))).toEqual([
+    expect((await scanMiddleware(nitro())).map((m) => m.handler.slice(dir.length + 1))).toEqual([
       "middleware/01.auth.ts",
       "middleware/1.logger.ts",
       "middleware/10.cors.ts",
@@ -112,18 +117,29 @@ describe("scan suffixes", () => {
     "reserves unknown suffixes in middleware/%s.ts",
     async (name) => {
       write(`middleware/${name}.ts`);
-      await expect(scanMiddleware(fastnode())).rejects.toThrow("Unknown suffix");
+      await expect(scanMiddleware(nitro())).rejects.toThrow("Unknown suffix");
     }
   );
 
   it.each(["1.dev", "1.get"])("reserves method and env words in middleware/%s.ts", async (name) => {
     write(`middleware/${name}.ts`);
-    await expect(scanMiddleware(fastnode())).rejects.toThrow("not supported in `middleware/`");
+    await expect(scanMiddleware(nitro())).rejects.toThrow("not supported in `middleware/`");
+  });
+
+  it("escapes router syntax in literal file names", async () => {
+    write("routes/(group)/a(1)+b.ts", "routes/[id]/{c}.get.ts");
+    expect(await routes()).toEqual([[String.raw`/a\(1\)\+b`], [String.raw`/:id/\{c\}`, "get"]]);
+  });
+
+  // Windows does not allow `:`, `*` or `?` in file names
+  it.skipIf(process.platform === "win32")("escapes a literal colon and star", async () => {
+    write("routes/example:action.ts", "routes/[...slug]/a*b.ts");
+    expect(await routes()).toEqual([[String.raw`/:slug(.*)/a\*b`], [String.raw`/example\:action`]]);
   });
 
   it("logs and skips invalid files in dev", async () => {
     write("routes/ok.ts", "routes/hello.world.ts");
-    const n = fastnode({ dev: true });
+    const n = nitro({ dev: true });
     expect(await routes(n)).toEqual([["/ok"]]);
     expect(n.logger.error).toHaveBeenCalledOnce();
   });
@@ -138,7 +154,7 @@ describe("scan suffixes", () => {
       "plugins/log.test.ts"
     );
     expect(await routes()).toEqual([["/ok"]]);
-    expect((await scanPlugins(fastnode())).map((p) => p.slice(dir.length + 1))).toEqual([
+    expect((await scanPlugins(nitro())).map((p) => p.slice(dir.length + 1))).toEqual([
       "plugins/log.ts",
     ]);
   });

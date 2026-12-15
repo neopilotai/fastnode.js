@@ -5,9 +5,9 @@
     "dev": "vite dev"
   },
   "devDependencies": {
-    "fastnode": "latest",
-    "solid-js": "^1.9.17",
+    "nitro": "latest",
+    "solid-js": "^1.9.18",
     "vite": "latest",
-    "vite-plugin-solid": "^2.11.14"
+    "vite-plugin-solid": "^2.11.17"
   }
 }

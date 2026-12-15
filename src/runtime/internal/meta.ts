@@ -1,5 +1,5 @@
-import type { FastnodeRouteMeta } from "fastnode/types";
+import type { NitroRouteMeta } from "nitro/types";
 
-export function defineRouteMeta(meta: FastnodeRouteMeta): FastnodeRouteMeta {
+export function defineRouteMeta(meta: NitroRouteMeta): NitroRouteMeta {
   return meta;
 }

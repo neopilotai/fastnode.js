@@ -2,7 +2,7 @@ import "./index.css"; // css import is automatically injected in exported server
 import viteLogo from "./assets/vite.svg";
 import { getServerCounter, updateServerCounter } from "./action.tsx";
 import reactLogo from "./assets/react.svg";
-import fastnodeLogo from "./assets/fastnode.svg";
+import nitroLogo from "./assets/nitro.svg";
 import { ClientCounter } from "./client.tsx";
 
 export function Root(props: { url: URL }) {
@@ -13,7 +13,7 @@ export function Root(props: { url: URL }) {
         <meta charSet="UTF-8" />
         <link rel="icon" type="image/svg+xml" href="/vite.svg" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Fastnode + Vite + RSC</title>
+        <title>Nitro + Vite + RSC</title>
       </head>
       <body>
         <App {...props} />
@@ -33,11 +33,11 @@ function App(props: { url: URL }) {
           <img src={reactLogo} className="logo react" alt="React logo" />
         </a>
 
-        <a href="https://fastnode.khulnasoft.com" target="_blank">
-          <img src={fastnodeLogo} className="logo" alt="Fastnode logo" />
+        <a href="https://nitro.build" target="_blank">
+          <img src={nitroLogo} className="logo" alt="Nitro logo" />
         </a>
       </div>
-      <h1>Vite + RSC + Fastnode</h1>
+      <h1>Vite + RSC + Nitro</h1>
       <div className="card">
         <ClientCounter />
       </div>

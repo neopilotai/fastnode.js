@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  plugins: [!process.env.TEST && fastnode()],
+  plugins: [!process.env.TEST && nitro()],
 });

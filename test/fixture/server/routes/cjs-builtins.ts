@@ -1,5 +1,5 @@
 // @ts-ignore
-import cjsBuiltins from "fastnode-cjs-builtins";
+import cjsBuiltins from "nitro-cjs-builtins";
 // Builtins by their bare id (`buffer/` is aliased to `node:buffer` like the `buffer` package)
 import { EventEmitter } from "events";
 // @ts-ignore

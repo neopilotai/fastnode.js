@@ -6,14 +6,14 @@ icon: i-skill-icons-elysia-dark
 
 # Elysia
 
-> Integrate Elysia with Fastnode using the server entry.
+> Integrate Elysia with Nitro using the server entry.
 
 <!-- automd:ui-code-tree src="../../examples/elysia" default="server.ts" ignore="README.md,GUIDE.md" expandAll -->
 
 ::code-tree{defaultValue="server.ts" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({});
 ```
@@ -22,12 +22,12 @@ export default defineConfig({});
 {
   "type": "module",
   "scripts": {
-    "build": "fastnode build",
-    "dev": "fastnode dev"
+    "build": "nitro build",
+    "dev": "nitro dev"
   },
   "devDependencies": {
-    "elysia": "^1.4.30",
-    "fastnode": "latest",
+    "elysia": "^1.4.32",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
@@ -38,22 +38,22 @@ import { Elysia } from "elysia";
 
 const app = new Elysia();
 
-app.get("/", () => "Hello, Elysia with Fastnode!");
+app.get("/", () => "Hello, Elysia with Nitro!");
 
 export default app.compile();
 ```
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig"
+  "extends": "nitro/tsconfig"
 }
 ```
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ::
@@ -69,12 +69,12 @@ import { Elysia } from "elysia";
 
 const app = new Elysia();
 
-app.get("/", () => "Hello, Elysia with Fastnode!");
+app.get("/", () => "Hello, Elysia with Nitro!");
 
 export default app.compile();
 ```
 
-Fastnode auto-detects `server.ts` in your project root and uses it as the server entry. The Elysia app handles all incoming requests, giving you full control over routing and middleware.
+Nitro auto-detects `server.ts` in your project root and uses it as the server entry. The Elysia app handles all incoming requests, giving you full control over routing and middleware.
 
 Call `app.compile()` before exporting to optimize the router for production.
 

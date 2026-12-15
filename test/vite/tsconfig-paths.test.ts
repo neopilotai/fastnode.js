@@ -2,13 +2,13 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { rm, mkdir, readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createFastnode, createDevServer, build, prepare } from "fastnode/builder";
-import type { Fastnode } from "fastnode/types";
+import { createNitro, createDevServer, build, prepare } from "nitro/builder";
+import type { Nitro } from "nitro/types";
 import type { Server } from "srvx";
 import type { ViteDevServer } from "vite";
 
 const { createServer } = (await import(
-  process.env.FASTNODE_VITE_PKG || "vite"
+  process.env.NITRO_VITE_PKG || "vite"
 )) as typeof import("vite");
 
 const fixtureDir = fileURLToPath(new URL("./tsconfig-paths-fixture", import.meta.url));
@@ -35,18 +35,18 @@ describe("tsconfig-paths", () => {
         outDir = join(tmpDir, builder);
         await rm(outDir, { recursive: true, force: true });
         await mkdir(outDir, { recursive: true });
-        const fastnode = await createFastnode({
+        const nitro = await createNitro({
           rootDir: fixtureDir,
           output: { dir: outDir },
           // @ts-expect-error for testing
-          __vitePkg__: builder === "vite" ? process.env.FASTNODE_VITE_PKG : undefined,
+          __vitePkg__: builder === "vite" ? process.env.NITRO_VITE_PKG : undefined,
           builder,
         });
         try {
-          await prepare(fastnode);
-          await build(fastnode);
+          await prepare(nitro);
+          await build(nitro);
         } finally {
-          await fastnode.close();
+          await nitro.close();
         }
       });
 
@@ -60,24 +60,24 @@ describe("tsconfig-paths", () => {
   }
 
   it("can be disabled with `typescript.tsconfigPaths: false`", async () => {
-    const fastnode = await createFastnode({
+    const nitro = await createNitro({
       rootDir: fixtureDir,
       output: { dir: join(tmpDir, "disabled") },
       builder: "rolldown",
       typescript: { tsconfigPaths: false },
     });
     try {
-      await prepare(fastnode);
-      await build(fastnode);
+      await prepare(nitro);
+      await build(nitro);
     } finally {
-      await fastnode.close();
+      await nitro.close();
     }
     const entry = await readFile(join(tmpDir, "disabled/server/index.mjs"), "utf8");
     expect(entry).toMatch(/from ["']@greeting["']/);
   });
 
   it("warns about invalid `paths` instead of failing", async () => {
-    const fastnode = await createFastnode({
+    const nitro = await createNitro({
       rootDir: fixtureDir,
       output: { dir: join(tmpDir, "invalid") },
       builder: "rolldown",
@@ -86,12 +86,12 @@ describe("tsconfig-paths", () => {
         tsConfig: { compilerOptions: { paths: { "@greeting": ["app/greeting.ts"] } } },
       },
     });
-    const warn = vi.spyOn(fastnode.logger, "warn");
+    const warn = vi.spyOn(nitro.logger, "warn");
     try {
-      await prepare(fastnode);
-      await build(fastnode);
+      await prepare(nitro);
+      await build(nitro);
     } finally {
-      await fastnode.close();
+      await nitro.close();
     }
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("Ignoring `compilerOptions.paths` of the project tsconfig")
@@ -120,27 +120,27 @@ describe("tsconfig-paths", () => {
   });
 
   describe("builder: false", () => {
-    let fastnode: Fastnode;
+    let nitro: Nitro;
     let server: Server;
 
     beforeAll(async () => {
-      fastnode = await createFastnode({
+      nitro = await createNitro({
         rootDir: fixtureDir,
         buildDir: join(tmpDir, "unbundled"),
         builder: false,
         dev: true,
       });
-      server = createDevServer(fastnode).listen({ port: 0 });
+      server = createDevServer(nitro).listen({ port: 0 });
       await server.ready();
       const ready = new Promise<void>((resolve) => {
-        fastnode.hooks.hookOnce("dev:reload", () => resolve());
+        nitro.hooks.hookOnce("dev:reload", () => resolve());
       });
-      await build(fastnode);
+      await build(nitro);
       await ready;
     });
 
     afterAll(async () => {
-      await fastnode?.close();
+      await nitro?.close();
     });
 
     it("resolves tsconfig `paths`", async () => {

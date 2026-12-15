@@ -1,5 +1,5 @@
-import { html } from "fastnode";
-import { defineCachedHandler } from "fastnode/cache";
+import { html } from "nitro";
+import { defineCachedHandler } from "nitro/cache";
 
 export default defineCachedHandler(
   async () => {

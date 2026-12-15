@@ -5,7 +5,7 @@
     "build": "vite build"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "shiki": "latest",
     "vite": "latest"
   }

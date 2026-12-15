@@ -1,12 +1,12 @@
 import { spawn } from "node:child_process";
 import { defineCommand } from "citty";
 
-const docsOrigin = "https://fastnode.khulnasoft.com";
+const docsOrigin = "https://nitro.build";
 
 export default defineCommand({
   meta: {
     name: "docs",
-    description: "Open Fastnode documentation",
+    description: "Open Nitro documentation",
   },
   args: {
     page: { type: "positional", required: false, description: "Page path to open" },

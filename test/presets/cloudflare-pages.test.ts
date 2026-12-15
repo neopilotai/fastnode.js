@@ -4,12 +4,12 @@ import { resolve } from "pathe";
 import { describe, expect, it } from "vitest";
 
 import { isWindows } from "std-env";
-import { setupTest, testFastnode } from "../tests.ts";
+import { setupTest, testNitro } from "../tests.ts";
 
-describe.skipIf(isWindows)("fastnode:preset:cloudflare-pages", async () => {
+describe.skipIf(isWindows)("nitro:preset:cloudflare-pages", async () => {
   const ctx = await setupTest("cloudflare-pages");
 
-  testFastnode(ctx, () => {
+  testNitro(ctx, () => {
     const mf = new Miniflare({
       modules: true,
       compatibilityDate: "2025-04-01",
@@ -47,13 +47,14 @@ describe.skipIf(isWindows)("fastnode:preset:cloudflare-pages", async () => {
           "/_openapi.json.zst",
           "/_scalar",
           "/_swagger",
+          "/100%.txt",
           "/favicon.ico",
           "/foo.css",
           "/foo.js",
           "/json-string",
-          "/fastnode.json.br",
-          "/fastnode.json.gz",
-          "/fastnode.json.zst",
+          "/nitro.json.br",
+          "/nitro.json.gz",
+          "/nitro.json.zst",
           "/prerender",
           "/prerender-custom",
           "/_scalar/index.html.br",
@@ -67,6 +68,7 @@ describe.skipIf(isWindows)("fastnode:preset:cloudflare-pages", async () => {
           "/prerender/index.html.br",
           "/prerender/index.html.gz",
           "/prerender/index.html.zst",
+          "/space%20dir/one%20hundred%.txt",
           "/api/param/foo.json",
           "/api/param/hidden",
           "/api/param/prerender1",
@@ -109,6 +111,6 @@ describe.skipIf(isWindows)("fastnode:preset:cloudflare-pages", async () => {
 
   it("should export the correct functions", async () => {
     const entry = await fsp.readFile(resolve(ctx.outDir, "_worker.js", "index.js"), "utf8");
-    expect(entry).toMatch(/export \{.*myScheduled.*\}/);
+    expect(entry).toMatch(/export \{[^}]*myScheduled[^}]*\}/);
   });
 });

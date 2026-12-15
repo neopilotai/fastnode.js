@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 
-const standard = defineFastnodePreset(
+const standard = defineNitroPreset(
   {
     entry: "./standard/runtime/server",
     serveStatic: false,

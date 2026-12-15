@@ -6,7 +6,7 @@ icon: i-simple-icons-tanstack
 
 # SSR with TanStack Start
 
-> Full-stack React with TanStack Start in Fastnode using Vite.
+> Full-stack React with TanStack Start in Nitro using Vite.
 
 <!-- automd:ui-code-tree src="../../examples/vite-ssr-tss-react" default="server.ts" ignore="README.md,GUIDE.md" expandAll -->
 
@@ -21,22 +21,22 @@ icon: i-simple-icons-tanstack
     "start": "node .output/server/index.mjs"
   },
   "dependencies": {
-    "@tanstack/react-router": "^1.170.46",
-    "@tanstack/react-router-devtools": "^1.167.2",
-    "@tanstack/react-start": "^1.169.4",
-    "fastnode": "latest",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-router-devtools": "^1.167.5",
+    "@tanstack/react-start": "^1.170.1",
+    "nitro": "latest",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.7.0",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "latest",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "tailwindcss": "^4.3.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "latest"
   }
@@ -55,7 +55,7 @@ export default createServerEntry({
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig",
+  "extends": "nitro/tsconfig",
   "compilerOptions": {
     "baseUrl": ".",
     "jsx": "react-jsx",
@@ -68,18 +68,22 @@ export default createServerEntry({
 
 ```js [vite.config.mjs]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  plugins: [tanstackStart(), viteReact(), tailwindcss(), fastnode()],
+  plugins: [tanstackStart(), viteReact(), tailwindcss(), nitro()],
   resolve: { tsconfigPaths: true },
   environments: {
     ssr: { build: { rollupOptions: { input: "./server.ts" } } },
   },
 });
+```
+
+```js [public/customScript.js]
+console.log("customScript.js loaded");
 ```
 
 ```tsx [src/router.tsx]
@@ -201,7 +205,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
-    scripts: [{ src: "/customScript.js", type: "text/javascript" }],
+    scripts: [{ src: `${import.meta.env.BASE_URL}customScript.js`, type: "text/javascript" }],
   }),
   errorComponent: () => <h1>500: Internal Server Error</h1>,
   notFoundComponent: () => <h1>404: Page Not Found</h1>,
@@ -291,28 +295,28 @@ function Home() {
 
 <!-- automd:file src="../../examples/vite-ssr-tss-react/README.md" -->
 
-Set up TanStack Start with Fastnode for a full-stack React framework experience with server-side rendering, file-based routing, and integrated API routes.
+Set up TanStack Start with Nitro for a full-stack React framework experience with server-side rendering, file-based routing, and integrated API routes.
 
 ## Overview
 
-1. Add the Fastnode Vite plugin to your Vite config
+1. Add the Nitro Vite plugin to your Vite config
 2. Create a server entry using TanStack Start's server handler
 3. Configure the router with default components
 4. Define routes and API endpoints using file-based routing
 
 ## 1. Configure Vite
 
-Add the Fastnode, React, TanStack Start, and Tailwind plugins to your Vite config:
+Add the Nitro, React, TanStack Start, and Tailwind plugins to your Vite config:
 
 ```js [vite.config.mjs]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  plugins: [tanstackStart(), viteReact(), tailwindcss(), fastnode()],
+  plugins: [tanstackStart(), viteReact(), tailwindcss(), nitro()],
   resolve: { tsconfigPaths: true },
   environments: {
     ssr: { build: { rollupOptions: { input: "./server.ts" } } },
@@ -336,7 +340,7 @@ export default createServerEntry({
 });
 ```
 
-TanStack Start handles SSR automatically. The `createServerEntry` wrapper integrates with Fastnode's server entry format, and the `handler.fetch` processes all incoming requests.
+TanStack Start handles SSR automatically. The `createServerEntry` wrapper integrates with Nitro's server entry format, and the `handler.fetch` processes all incoming requests.
 
 ## 3. Configure the Router
 
@@ -437,7 +441,7 @@ function Home() {
 
 ## API Routes
 
-TanStack Start supports API routes alongside page routes. Create files in `src/routes/api/` to define server endpoints that Fastnode serves automatically.
+TanStack Start supports API routes alongside page routes. Create files in `src/routes/api/` to define server endpoints that Nitro serves automatically.
 
 <!-- /automd -->
 

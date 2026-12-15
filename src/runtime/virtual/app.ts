@@ -1,24 +1,27 @@
 import "./_runtime_warn.ts";
-import type { FastnodeApp } from "fastnode/types";
+import type { NitroApp } from "nitro/types";
 import type { ServerRequest } from "srvx";
 import { H3Core } from "h3";
-import errorHandler from "#fastnode/virtual/error-handler";
-import { captureFastnodeError, ensureFastnodeErrors } from "#fastnode/runtime/compatibility/h3";
+import errorHandler from "#nitro/virtual/error-handler";
 
-export function createFastnodeApp(): FastnodeApp {
+export function createNitroApp(): NitroApp {
   const h3App = new H3Core({
     onError(error, event) {
       return errorHandler(error, event);
     },
   });
-  const captureError: NonNullable<FastnodeApp["captureError"]> = (error, errorCtx) => {
+  const captureError: NonNullable<NitroApp["captureError"]> = (error, errorCtx) => {
     if (errorCtx?.event) {
-      captureFastnodeError(errorCtx.event.req as ServerRequest, error, errorCtx);
+      const errors = errorCtx.event.req.context?.nitro?.errors;
+      if (errors) {
+        errors.push({ error, context: errorCtx });
+      }
     }
   };
   return {
     fetch: (req: ServerRequest) => {
-      ensureFastnodeErrors(req);
+      req.context ||= {};
+      req.context.nitro = req.context.nitro || { errors: [] };
       return h3App.fetch(req);
     },
     h3: h3App,
@@ -27,6 +30,6 @@ export function createFastnodeApp(): FastnodeApp {
   };
 }
 
-export function initFastnodePlugins(app: FastnodeApp): FastnodeApp {
+export function initNitroPlugins(app: NitroApp): NitroApp {
   return app;
 }

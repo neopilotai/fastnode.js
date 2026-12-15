@@ -1,4 +1,4 @@
-import { defineServerEntry } from "fastnode";
+import { defineServerEntry } from "nitro";
 
 // Exported from the Cloudflare Worker entry
 export function myScheduled() {

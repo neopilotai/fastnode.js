@@ -14,7 +14,7 @@ import Button from 'undocs/src/app/components/ui/Button.vue'
       icon="i-simple-icons-github"
       size="lg"
       target="_blank"
-      to="https://github.com/khulnasoft/fastnode"
+      to="https://github.com/nitrojs/nitro"
     >
       Star on GitHub
     </Button>

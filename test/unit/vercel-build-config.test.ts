@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Fastnode, FastnodeOptions } from "fastnode/types";
+import type { Nitro, NitroOptions } from "nitro/types";
 
 import { generateStaticFiles } from "../../src/presets/vercel/utils.ts";
 
@@ -22,15 +22,15 @@ afterAll(async () => {
   await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-async function buildRoutes(options: Partial<FastnodeOptions>): Promise<Route[]> {
-  const dir = await mkdtemp(join(tmpdir(), "fastnode-vercel-build-config-"));
+async function buildRoutes(options: Partial<NitroOptions>): Promise<Route[]> {
+  const dir = await mkdtemp(join(tmpdir(), "nitro-vercel-build-config-"));
   dirs.push(dir);
-  const fastnode = {
+  const nitro = {
     _prerenderedRoutes: [],
     options: {
       baseURL: "/",
       static: false,
-      framework: { name: "fastnode", version: "3.x" },
+      framework: { name: "nitro", version: "3.x" },
       experimental: {},
       publicAssets: [],
       output: { dir, serverDir: join(dir, "functions/__server.func") },
@@ -38,14 +38,20 @@ async function buildRoutes(options: Partial<FastnodeOptions>): Promise<Route[]> 
       vercel: {},
       ...options,
     },
-  } as unknown as Fastnode;
-  await generateStaticFiles(fastnode);
+  } as unknown as Nitro;
+  await generateStaticFiles(nitro);
   return JSON.parse(await readFile(join(dir, "config.json"), "utf8")).routes;
 }
 
 // Vercel stops at the first matching route that does not `continue`
-const firstMatch = (routes: Route[], path: string) =>
-  routes.find((r) => r.src && !r.continue && new RegExp(r.src).test(path));
+const firstMatch = (routes: Route[], path: string, method?: string) =>
+  routes.find(
+    (r) =>
+      r.src &&
+      !r.continue &&
+      (!method || !r.methods || r.methods.includes(method)) &&
+      new RegExp(r.src).test(path)
+  );
 
 describe("vercel config with a baseURL", () => {
   let routes: Route[];
@@ -56,6 +62,7 @@ describe("vercel config with a baseURL", () => {
       routeRules: {
         "/hdr/**": { headers: { "x-hdr": "1" } },
         "/old/**": { redirect: { to: "/new/**", status: 307 } },
+        "/self/**": { redirect: { to: "/base/self/v2/**", status: 307 } },
         "/cdn/**": { proxy: { to: "https://example.com/**" } },
         "/isr/**": { isr: true },
       },
@@ -65,7 +72,7 @@ describe("vercel config with a baseURL", () => {
           "/fn/special": { maxDuration: 20 },
         },
       },
-    } as Partial<FastnodeOptions>);
+    } as Partial<NitroOptions>);
   });
 
   // Route rule keys are relative to the baseURL, as at runtime
@@ -79,6 +86,11 @@ describe("vercel config with a baseURL", () => {
       status: 307,
       headers: { Location: "/new/$1" },
     });
+  });
+
+  it("does not redirect requests at a redirect target with the baseURL", () => {
+    expect(firstMatch(routes, "/base/self/v2/a")?.headers?.Location).toBeUndefined();
+    expect(firstMatch(routes, "/base/self/a")?.headers?.Location).toBe("/base/self/v2/$1");
   });
 
   it("prefixes proxy rules", () => {
@@ -109,7 +121,7 @@ describe("vercel config with `**` in the query of a target", () => {
         "/r/path/**": { redirect: { to: "/p/**?keep=1", status: 301 } },
         "/r/proxy/**": { proxy: { to: "https://example.com/search?q=**" } },
       },
-    } as Partial<FastnodeOptions>);
+    } as Partial<NitroOptions>);
   });
 
   it("leaves query redirects to the server function", () => {
@@ -164,7 +176,7 @@ describe("vercel config with `redirect: false`", () => {
         "/café/keep": { redirect: false },
       },
       publicAssets: [{ dir: "/public/scoped/assets", baseURL: "/scoped/assets", maxAge: 3600 }],
-    } as Partial<FastnodeOptions>);
+    } as Partial<NitroOptions>);
   });
 
   it("keeps the opted out path from the broader redirect", () => {
@@ -218,6 +230,113 @@ describe("vercel config with `redirect: false`", () => {
   });
 });
 
+// h3 skips a redirect when the request is already at its target (#4707)
+describe("vercel config with redirects that match their own target", () => {
+  let routes: Route[];
+
+  beforeAll(async () => {
+    routes = await buildRoutes({
+      routeRules: {
+        "/**": { redirect: { to: "/x", status: 307 } },
+        "/docs/**": { redirect: { to: "/docs/v2/**", status: 302 } },
+        "/new/**": { redirect: { to: "/new/**/index.html", status: 302 } },
+        "/a/:x": { redirect: { to: "/a/b?ref=1", status: 302 } },
+        "/old/**": { redirect: { to: "/**", status: 302 } },
+        "/ext/**": { redirect: { to: "https://example.com/ext/**", status: 302 } },
+      },
+    } as Partial<NitroOptions>);
+  });
+
+  const location = (path: string) => firstMatch(routes, path)?.headers?.Location;
+
+  it("does not redirect requests at a catch-all target", () => {
+    expect(location("/docs/v2")).toBeUndefined();
+    expect(location("/docs/v2/")).toBeUndefined();
+    expect(location("/docs/v2/intro")).toBeUndefined();
+    expect(location("/docs/intro")).toBe("/docs/v2/$1");
+    expect(location("/docs/v20")).toBe("/docs/v2/$1");
+  });
+
+  it("does not redirect requests at a target with a suffix", () => {
+    expect(location("/new/a/index.html")).toBeUndefined();
+    expect(location("/new/a")).toBe("/new/$1/index.html");
+  });
+
+  it("does not redirect requests at an exact target", () => {
+    expect(location("/a/b")).toBeUndefined();
+    expect(location("/a/c")).toBe("/a/b?ref=1");
+  });
+
+  it("keeps a less specific redirect from matching requests at the target", () => {
+    expect(location("/docs/v2/intro")).toBeUndefined();
+    expect(location("/x")).toBeUndefined();
+    expect(location("/other")).toBe("/x");
+  });
+
+  it("keeps redirects to `/**` or another host", () => {
+    expect(location("/old/a")).toBe("/$1");
+    expect(location("/ext/a")).toBe("https://example.com/ext/$1");
+    expect(location("/ext/ext/a")).toBe("https://example.com/ext/$1");
+  });
+
+  it("does not redirect a maintenance page to itself", async () => {
+    const routes = await buildRoutes({
+      routeRules: { "/**": { redirect: { to: "/maintenance", status: 307 } } },
+    } as Partial<NitroOptions>);
+    expect(firstMatch(routes, "/maintenance")?.headers?.Location).toBeUndefined();
+    expect(firstMatch(routes, "/maintenance/")?.headers?.Location).toBe("/maintenance");
+    expect(firstMatch(routes, "/a")?.headers?.Location).toBe("/maintenance");
+  });
+
+  it("keeps the headers of a redirect on requests at its target", async () => {
+    const routes = await buildRoutes({
+      routeRules: {
+        "/**": {
+          redirect: { to: "/maintenance", status: 307 },
+          headers: { "x-robots-tag": "noindex" },
+        },
+      },
+    } as Partial<NitroOptions>);
+    const headers = (path: string) =>
+      routes.find((r) => r.src && new RegExp(r.src).test(path) && r.headers?.["x-robots-tag"]);
+    expect(headers("/maintenance")).toMatchObject({ continue: true });
+    expect(firstMatch(routes, "/maintenance")?.headers?.Location).toBeUndefined();
+    expect(firstMatch(routes, "/a")?.headers).toEqual({
+      Location: "/maintenance",
+      "x-robots-tag": "noindex",
+    });
+  });
+
+  it("leaves a redirect to the server function when its target is method-scoped", async () => {
+    const routes = await buildRoutes({
+      routeRules: {
+        "/**": { redirect: { to: "/x", status: 307 } },
+        "GET /g/**": { redirect: { to: "/g/new/**", status: 302 } },
+      },
+    } as Partial<NitroOptions>);
+    const match = (path: string, method: string) => firstMatch(routes, path, method);
+    expect(match("/g/new/a", "GET")?.headers?.Location).toBeUndefined();
+    expect(match("/g/new/a", "POST")).toMatchObject({ src: expect.any(String) });
+    expect(match("/g/new/a", "POST")?.headers?.Location).toBeUndefined();
+    expect(match("/g/a", "GET")?.headers?.Location).toBe("/g/new/$1");
+  });
+
+  it("keeps redirects of other methods with the same path at the CDN", async () => {
+    const routes = await buildRoutes({
+      routeRules: {
+        "GET /g/**": { redirect: { to: "/g/get/**", status: 302 } },
+        "POST /g/**": { redirect: { to: "/g/post/**", status: 307 } },
+      },
+    } as Partial<NitroOptions>);
+    const location = (path: string, method: string) =>
+      firstMatch(routes, path, method)?.headers?.Location;
+    expect(location("/g/get/a", "GET")).toBeUndefined();
+    expect(location("/g/post/a", "GET")).toBe("/g/get/$1");
+    expect(location("/g/post/a", "POST")).toBeUndefined();
+    expect(location("/g/get/a", "POST")).toBe("/g/post/$1");
+  });
+});
+
 describe("vercel config with method-scoped rules", () => {
   let routes: Route[];
 
@@ -239,7 +358,7 @@ describe("vercel config with method-scoped rules", () => {
         "HEAD /hg": { redirect: { to: "/h", status: 307 } },
         "GET /hg": { redirect: { to: "/g", status: 307 } },
       },
-    } as Partial<FastnodeOptions>);
+    } as Partial<NitroOptions>);
   });
 
   const matches = (path: string, method: string) =>

@@ -1,7 +1,7 @@
-import type { Fastnode, FastnodeConfig } from "fastnode/types";
+import type { Nitro, NitroConfig } from "nitro/types";
 import { defineCommand } from "citty";
 import { consola } from "consola";
-import { build, createFastnode, prepare } from "fastnode/builder";
+import { build, createNitro, prepare } from "../../builder.ts";
 import { resolve } from "pathe";
 import { commonArgs } from "../common.ts";
 import { createDevServer } from "../../dev/server.ts";
@@ -39,25 +39,25 @@ export async function runDev(opts: {
   port?: string;
   host?: string;
   envName?: string;
-  config?: FastnodeConfig;
+  config?: NitroConfig;
 }) {
-  let fastnode: Fastnode;
+  let nitro: Nitro;
   // Watcher errors (e.g. ENOSPC) from bundler internals cannot be handled at the source
   process.on("uncaughtException", (error) => {
     if ((error as NodeJS.ErrnoException)?.syscall !== "watch") {
       throw error;
     }
-    onWatchError(fastnode || { logger: consola }, error);
+    onWatchError(nitro || { logger: consola }, error);
   });
   const reload = async () => {
-    if (fastnode) {
+    if (nitro) {
       consola.info("Restarting dev server...");
-      if ("unwatch" in fastnode.options._c12) {
-        await fastnode.options._c12.unwatch();
+      if ("unwatch" in nitro.options._c12) {
+        await nitro.options._c12.unwatch();
       }
-      await fastnode.close();
+      await nitro.close();
     }
-    fastnode = await createFastnode(
+    nitro = await createNitro(
       {
         ...opts.config,
         rootDir: opts.rootDir,
@@ -76,25 +76,25 @@ export async function runDev(opts: {
             }
 
             consola.info(
-              "Fastnode config updated:\n" + diff.map((entry) => `  ${entry.toString()}`).join("\n")
+              "Nitro config updated:\n" + diff.map((entry) => `  ${entry.toString()}`).join("\n")
             );
 
             await (diff.every((e) => hmrKeyRe.test(e.key))
-              ? fastnode.updateConfig(newConfig.config || {}) // Hot reload
+              ? nitro.updateConfig(newConfig.config || {}) // Hot reload
               : reload()); // Full reload
           },
         },
       }
     );
-    fastnode.hooks.hookOnce("restart", reload);
-    const server = createDevServer(fastnode);
+    nitro.hooks.hookOnce("restart", reload);
+    const server = createDevServer(nitro);
 
     await server.listen({
-      port: opts.port || fastnode.options.devServer.port,
-      hostname: opts.host || fastnode.options.devServer.hostname,
+      port: opts.port || nitro.options.devServer.port,
+      hostname: opts.host || nitro.options.devServer.hostname,
     });
-    await prepare(fastnode);
-    await build(fastnode);
+    await prepare(nitro);
+    await build(nitro);
   };
   await reload();
 }

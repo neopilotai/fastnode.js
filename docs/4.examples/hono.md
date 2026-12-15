@@ -6,14 +6,14 @@ icon: i-logos-hono
 
 # Hono
 
-> Integrate Hono with Fastnode using the server entry.
+> Integrate Hono with Nitro using the server entry.
 
 <!-- automd:ui-code-tree src="../../examples/hono" default="server.ts" ignore="README.md,GUIDE.md" expandAll -->
 
 ::code-tree{defaultValue="server.ts" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({});
 ```
@@ -22,12 +22,12 @@ export default defineConfig({});
 {
   "type": "module",
   "scripts": {
-    "build": "fastnode build",
-    "dev": "fastnode dev"
+    "build": "nitro build",
+    "dev": "nitro dev"
   },
   "devDependencies": {
-    "fastnode": "latest",
-    "hono": "^4.13.14",
+    "hono": "^5.0.1",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
@@ -39,7 +39,7 @@ import { Hono } from "hono";
 const app = new Hono();
 
 app.get("/", (c) => {
-  return c.text("Hello, Hono with Fastnode!");
+  return c.text("Hello, Hono with Nitro!");
 });
 
 export default app;
@@ -47,15 +47,15 @@ export default app;
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig"
+  "extends": "nitro/tsconfig"
 }
 ```
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ::
@@ -72,15 +72,15 @@ import { Hono } from "hono";
 const app = new Hono();
 
 app.get("/", (c) => {
-  return c.text("Hello, Hono with Fastnode!");
+  return c.text("Hello, Hono with Nitro!");
 });
 
 export default app;
 ```
 
-Fastnode auto-detects `server.ts` in your project root and uses it as the server entry. The Hono app handles all incoming requests, giving you full control over routing and middleware.
+Nitro auto-detects `server.ts` in your project root and uses it as the server entry. The Hono app handles all incoming requests, giving you full control over routing and middleware.
 
-Hono is cross-runtime compatible, so this server entry works across all Fastnode deployment targets including Node.js, Deno, Bun, and Cloudflare Workers.
+Hono is cross-runtime compatible, so this server entry works across all Nitro deployment targets including Node.js, Deno, Bun, and Cloudflare Workers.
 
 <!-- /automd -->
 

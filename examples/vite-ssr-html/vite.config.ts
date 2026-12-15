@@ -1,11 +1,11 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [
-    fastnode({
+    nitro({
       serverDir: "./",
     }),
     tailwindcss(),

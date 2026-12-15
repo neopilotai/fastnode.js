@@ -1,13 +1,13 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
-import type { Fastnode } from "fastnode/types";
+import { defineNitroPreset } from "../_utils/preset.ts";
+import type { Nitro } from "nitro/types";
 import { unenvCfExternals, unenvCfNodeCompat } from "../cloudflare/unenv/preset.ts";
 import { extendEnv } from "../../build/env.ts";
 import { resolve } from "pathe";
 import { importDep } from "../../utils/dep.ts";
 
 export type { ZephyrOptions as PresetOptions } from "./types.ts";
-const LOGGER_TAG = "zephyr-fastnode-preset";
-const zephyr = defineFastnodePreset(
+const LOGGER_TAG = "zephyr-nitro-preset";
+const zephyr = defineNitroPreset(
   {
     extends: "base-worker",
     entry: "./zephyr/runtime/server",
@@ -31,18 +31,18 @@ const zephyr = defineFastnodePreset(
       deploy: deployToZephyr,
     },
     hooks: {
-      "build:before": (fastnode: Fastnode) => {
-        extendEnv(fastnode, unenvCfExternals);
-        extendEnv(fastnode, unenvCfNodeCompat);
+      "build:before": (nitro: Nitro) => {
+        extendEnv(nitro, unenvCfExternals);
+        extendEnv(nitro, unenvCfNodeCompat);
       },
-      compiled: async (fastnode: Fastnode) => {
-        if (!fastnode.options.zephyr?.deployOnBuild) {
-          fastnode.logger.info(
-            `[${LOGGER_TAG}] Skipping Zephyr deploy on build (use \`fastnode deploy\` or set \`zephyr.deployOnBuild\`).`
+      compiled: async (nitro: Nitro) => {
+        if (!nitro.options.zephyr?.deployOnBuild) {
+          nitro.logger.info(
+            `[${LOGGER_TAG}] Skipping Zephyr deploy on build (use \`nitro deploy\` or set \`zephyr.deployOnBuild\`).`
           );
           return;
         }
-        await deployToZephyr(fastnode);
+        await deployToZephyr(nitro);
       },
     },
   },
@@ -55,32 +55,32 @@ export default [zephyr] as const;
 
 // --- internal ---
 
-const deployed = new WeakSet<Fastnode>();
+const deployed = new WeakSet<Nitro>();
 
-async function deployToZephyr(fastnode: Fastnode): Promise<void> {
-  if (deployed.has(fastnode)) {
-    fastnode.logger.info(`[${LOGGER_TAG}] Zephyr deployment already done during build.`);
+async function deployToZephyr(nitro: Nitro): Promise<void> {
+  if (deployed.has(nitro)) {
+    nitro.logger.info(`[${LOGGER_TAG}] Zephyr deployment already done during build.`);
     return;
   }
   try {
     const zephyrAgent = await importDep({
       id: "zephyr-agent",
-      dir: fastnode.options.rootDir,
-      deps: fastnode.options.deps,
+      dir: nitro.options.rootDir,
+      deps: nitro.options.deps,
     });
 
     const { deploymentUrl } = await zephyrAgent.uploadOutputToZephyr({
-      rootDir: fastnode.options.rootDir,
-      outputDir: fastnode.options.output.dir,
-      baseURL: fastnode.options.baseURL,
-      publicDir: resolve(fastnode.options.output.dir, fastnode.options.output.publicDir),
+      rootDir: nitro.options.rootDir,
+      outputDir: nitro.options.output.dir,
+      baseURL: nitro.options.baseURL,
+      publicDir: resolve(nitro.options.output.dir, nitro.options.output.publicDir),
     });
     if (deploymentUrl) {
-      fastnode.logger.success(`[${LOGGER_TAG}] Zephyr deployment succeeded: ${deploymentUrl}`);
+      nitro.logger.success(`[${LOGGER_TAG}] Zephyr deployment succeeded: ${deploymentUrl}`);
     } else {
-      fastnode.logger.success(`[${LOGGER_TAG}] Zephyr deployment succeeded.`);
+      nitro.logger.success(`[${LOGGER_TAG}] Zephyr deployment succeeded.`);
     }
-    deployed.add(fastnode);
+    deployed.add(nitro);
   } catch (error) {
     if (error instanceof Error) {
       throw error;

@@ -12,8 +12,8 @@ icon: i-lucide-at-sign
 
 ::code-tree{defaultValue="server/routes/index.ts" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({
   serverDir: true,
@@ -27,12 +27,12 @@ export default defineConfig({
     "#server/*": "./server/*"
   },
   "scripts": {
-    "build": "fastnode build",
-    "dev": "fastnode dev",
+    "build": "nitro build",
+    "dev": "nitro dev",
     "preview": "node .output/server/index.mjs"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
@@ -40,7 +40,7 @@ export default defineConfig({
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig",
+  "extends": "nitro/tsconfig",
   "compilerOptions": {
     "paths": {
       "~server/*": ["./server/*"]
@@ -51,9 +51,9 @@ export default defineConfig({
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ```ts [server/routes/index.ts]
@@ -104,7 +104,7 @@ The route imports the `sum` function using `~server/` and `rand` using `#server/
 
 ## Configuration
 
-Aliases can be configured in `package.json` imports field, `compilerOptions.paths` of `tsconfig.json` or the `alias` option of `fastnode.config.ts`.
+Aliases can be configured in `package.json` imports field, `compilerOptions.paths` of `tsconfig.json` or the `alias` option of `nitro.config.ts`.
 
 <!-- /automd -->
 

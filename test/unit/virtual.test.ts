@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { serverFetch } from "fastnode/app";
+import { serverFetch } from "nitro/app";
 
 describe("virtual modules", () => {
   it("app fetch", async () => {

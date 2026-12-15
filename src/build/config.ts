@@ -1,5 +1,5 @@
-import type { Fastnode, FastnodeImportMeta } from "fastnode/types";
-import { pkgDir } from "#fastnode/meta";
+import type { Nitro, NitroImportMeta } from "nitro/types";
+import { pkgDir } from "#nitro/meta";
 import { pathRegExp, toPathRegExp } from "../utils/regex.ts";
 import { BUILD_EXTENSIONS } from "./_extensions.ts";
 import { resolveBuildEnv } from "./env.ts";
@@ -9,23 +9,23 @@ export type BaseBuildConfig = Awaited<ReturnType<typeof baseBuildConfig>>;
 
 const ROOT_ALIAS = "@";
 
-export async function baseBuildConfig(fastnode: Fastnode) {
+export async function baseBuildConfig(nitro: Nitro) {
   const extensions: string[] = [...BUILD_EXTENSIONS];
 
-  const isNodeless = fastnode.options.node === false;
+  const isNodeless = nitro.options.node === false;
 
-  const importMetaInjections: FastnodeImportMeta = {
-    dev: fastnode.options.dev,
-    envName: fastnode.options.envName,
-    preset: fastnode.options.preset,
-    prerender: fastnode.options.preset === "fastnode-prerender",
-    fastnode: true,
+  const importMetaInjections: NitroImportMeta = {
+    dev: nitro.options.dev,
+    envName: nitro.options.envName,
+    preset: nitro.options.preset,
+    prerender: nitro.options.preset === "nitro-prerender",
+    nitro: true,
     server: true,
     client: false,
-    baseURL: fastnode.options.baseURL,
-    _asyncContext: fastnode.options.experimental.asyncContext,
-    _tasks: fastnode.options.experimental.tasks,
-    _websocket: fastnode.options.features.websocket ?? fastnode.options.experimental.websocket,
+    baseURL: nitro.options.baseURL,
+    _asyncContext: nitro.options.experimental.asyncContext,
+    _tasks: nitro.options.experimental.tasks,
+    _websocket: nitro.options.features.websocket ?? nitro.options.experimental.websocket,
   };
 
   const replacements = {
@@ -35,17 +35,17 @@ export async function baseBuildConfig(fastnode: Fastnode) {
         JSON.stringify(val),
       ])
     ),
-    ...fastnode.options.replace,
+    ...nitro.options.replace,
   };
 
-  const env = await resolveBuildEnv(fastnode);
+  const env = await resolveBuildEnv(nitro);
 
-  // Aliases to `unenv` polyfills are resolved on demand by the `fastnode:unenv` plugin
+  // Aliases to `unenv` polyfills are resolved on demand by the `nitro:unenv` plugin
   const aliases = resolveAliases(
     Object.fromEntries(Object.entries(env.alias).filter(([, to]) => !isUnenvId(to)))
   );
 
-  const noExternal: RegExp[] = getNoExternals(fastnode);
+  const noExternal: RegExp[] = getNoExternals(nitro);
 
   const ignoreWarningCodes = new Set([
     "EVAL",
@@ -68,26 +68,26 @@ export async function baseBuildConfig(fastnode: Fastnode) {
   };
 }
 
-function getNoExternals(fastnode: Fastnode): RegExp[] {
+function getNoExternals(nitro: Nitro): RegExp[] {
   const noExternal: RegExp[] = [
     /\.[mc]?tsx?$/,
     /^(?:[\0#~.]|virtual:)/,
     new RegExp("^" + pathRegExp(pkgDir) + "(?!.*node_modules)"),
     ...[
-      fastnode.options.rootDir,
-      ...[fastnode.options.buildDir, ...fastnode.options.scanDirs].filter(
-        (dir) => dir.includes("node_modules") || !dir.startsWith(fastnode.options.rootDir)
+      nitro.options.rootDir,
+      ...[nitro.options.buildDir, ...nitro.options.scanDirs].filter(
+        (dir) => dir.includes("node_modules") || !dir.startsWith(nitro.options.rootDir)
       ),
     ].map((dir) => new RegExp("^" + pathRegExp(dir) + "(?!.*node_modules)")),
   ];
 
-  if (fastnode.options.wasm !== false) {
+  if (nitro.options.wasm !== false) {
     noExternal.push(/\.wasm$/);
   }
 
-  if (Array.isArray(fastnode.options.noExternals)) {
+  if (Array.isArray(nitro.options.noExternals)) {
     noExternal.push(
-      ...fastnode.options.noExternals
+      ...nitro.options.noExternals
         .filter(Boolean)
         .map((item) => toPathRegExp(item as string | RegExp))
     );
@@ -106,20 +106,18 @@ export function resolveAliases(_aliases: Record<string, string>) {
   const resolvableAliases = Object.keys(aliases).filter(isResolvableAliasKey);
   // Resolve alias values in relation to each other
   for (const key in aliases) {
-    let resolved = aliases[key]!;
-    if (!isResolvableAliasValue(resolved)) {
+    if (!isResolvableAliasValue(aliases[key])) {
       continue;
     }
     for (const alias of resolvableAliases) {
-      if (alias === ROOT_ALIAS && !resolved.startsWith(`${ROOT_ALIAS}/`)) {
+      if (alias === ROOT_ALIAS && !aliases[key].startsWith(`${ROOT_ALIAS}/`)) {
         continue;
       } // Don't resolve @foo/bar
 
-      if (resolved.startsWith(alias)) {
-        resolved = aliases[alias]! + resolved.slice(alias.length);
+      if (aliases[key].startsWith(alias)) {
+        aliases[key] = aliases[alias] + aliases[key].slice(alias.length);
       }
     }
-    aliases[key] = resolved;
   }
   return aliases;
 }

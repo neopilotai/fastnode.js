@@ -1,10 +1,10 @@
-import "#fastnode/virtual/polyfills";
-import { useFastnodeApp } from "fastnode/app";
-import { isPublicAssetURL } from "#fastnode/virtual/public-assets";
+import "#nitro/virtual/polyfills";
+import { useNitroApp } from "nitro/app";
+import { isPublicAssetURL } from "#nitro/virtual/public-assets";
 import type { Context } from "@netlify/edge-functions";
 import type { ServerRequest } from "srvx";
 
-const fastnodeApp = useFastnodeApp();
+const nitroApp = useNitroApp();
 
 // https://docs.netlify.com/edge-functions/api/
 export default async function netlifyEdge(netlifyReq: Request, context: Context) {
@@ -13,6 +13,7 @@ export default async function netlifyEdge(netlifyReq: Request, context: Context)
   req.ip = context.ip;
   req.runtime ??= { name: "netlify-edge" };
   req.runtime.netlify ??= { context } as any;
+  req.waitUntil ??= context.waitUntil?.bind(context);
 
   const url = new URL(req.url);
 
@@ -24,5 +25,5 @@ export default async function netlifyEdge(netlifyReq: Request, context: Context)
     req.headers.set("x-forwarded-proto", "https");
   }
 
-  return fastnodeApp.fetch(req);
+  return nitroApp.fetch(req);
 }

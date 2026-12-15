@@ -1,4 +1,4 @@
-import { defineHandler } from "fastnode";
-import { useRuntimeConfig } from "fastnode/runtime-config";
+import { defineHandler } from "nitro";
+import { useRuntimeConfig } from "nitro/runtime-config";
 
 export default defineHandler(() => ({ greeting: useRuntimeConfig().greeting }));

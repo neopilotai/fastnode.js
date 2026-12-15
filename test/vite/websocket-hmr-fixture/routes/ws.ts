@@ -1,4 +1,4 @@
-import { defineWebSocketHandler } from "fastnode";
+import { defineWebSocketHandler } from "nitro";
 
 // Accepts the offered subprotocol, like a route proxying the HMR socket of an upstream Vite.
 export default defineWebSocketHandler({
@@ -7,6 +7,6 @@ export default defineWebSocketHandler({
     return protocol ? { protocol } : undefined;
   },
   open(peer) {
-    peer.send("fastnode");
+    peer.send("nitro");
   },
 });

@@ -1,7 +1,7 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 import { nodeCluster } from "./cluster.ts";
 
-const nodeServer = defineFastnodePreset(
+const nodeServer = defineNitroPreset(
   {
     entry: "./node/runtime/node-server",
     serveStatic: true,
@@ -15,7 +15,7 @@ const nodeServer = defineFastnodePreset(
   }
 );
 
-const nodeMiddleware = defineFastnodePreset(
+const nodeMiddleware = defineNitroPreset(
   {
     entry: "./node/runtime/node-middleware",
   },

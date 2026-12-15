@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { serverFetch } from "fastnode/app";
-import { useRuntimeConfig } from "fastnode/runtime-config";
-import { useKV } from "fastnode/kv";
+import { serverFetch } from "nitro/app";
+import { useRuntimeConfig } from "nitro/runtime-config";
+import { useKV } from "nitro/kv";
 
 test("runtime config", () => {
   expect(useRuntimeConfig().greeting).toBe("hello");
@@ -20,4 +20,9 @@ test("routes", async () => {
 test("ssr entry", async () => {
   const res = await serverFetch("/about");
   expect(await res.text()).toBe("<h1>hello from /about</h1>");
+});
+
+test("routes importing external dependencies", async () => {
+  const res = await serverFetch("/external");
+  expect(await res.json()).toEqual({ value: "external" });
 });

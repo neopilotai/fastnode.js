@@ -2,14 +2,16 @@ import type { Plugin, RenderedChunk } from "rollup";
 import type { PackageJson } from "pkg-types";
 import type { ExternalsTraceOptions, TracedLayout } from "nf3";
 
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { builtinModules, createRequire } from "node:module";
+import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, normalize, relative } from "pathe";
 import MagicString from "magic-string";
-import { resolveModulePath } from "exsolve";
+import { getPackageScope, resolveModulePath } from "exsolve";
 import consola from "consola";
 
 import { escapeRegExp, toPathRegExp } from "../../utils/regex.ts";
+import { isNodeBuiltin } from "./builtins.ts";
 import { NodeNativePackages, NonBundleablePackages, FullTracePackages } from "nf3/db";
 
 export type ExternalsOptions = {
@@ -20,7 +22,7 @@ export type ExternalsOptions = {
   trace: false | Omit<ExternalsTraceOptions, "rootDir" | "exportConditions" | "traceOptions">;
 };
 
-const PLUGIN_NAME = "fastnode:externals";
+const PLUGIN_NAME = "nitro:externals";
 
 export function externals(opts: ExternalsOptions): Plugin {
   const resolved = opts.trace ? resolveTraceDeps(opts.include) : undefined;
@@ -74,6 +76,8 @@ export function externals(opts: ExternalsOptions): Plugin {
   // during resolution, never wholesale (see `resolveTraceDeps`).
   const forcedTraceIncludes = new Set<string>(resolved?.traceInclude);
 
+  const nodeImports = new Map<string, boolean>();
+
   if (opts.trace && !resolved?.includePattern) {
     return {
       name: PLUGIN_NAME,
@@ -87,7 +91,7 @@ export function externals(opts: ExternalsOptions): Plugin {
       filter: { id: { exclude, include } },
       async handler(id, importer, rOpts) {
         // Externalize built-in modules with normalized prefix
-        if (builtinModules.includes(id)) {
+        if (isNodeBuiltin(id)) {
           return {
             resolvedBy: PLUGIN_NAME,
             external: true,
@@ -104,7 +108,8 @@ export function externals(opts: ExternalsOptions): Plugin {
         }
 
         // Resolve by other resolvers
-        let resolved = await this.resolve(id, importer, rOpts);
+        const rawResolved = await this.resolve(id, importer, rOpts);
+        let resolved = rawResolved;
 
         // Skip rolldown-plugin-commonjs resolver for externals
         const cjsResolved = resolved?.meta?.commonjs?.resolved;
@@ -175,6 +180,11 @@ export function externals(opts: ExternalsOptions): Plugin {
             external: true,
             id: placeholder,
           };
+        }
+
+        // Bundle files Node.js cannot import natively
+        if (isAbsolute(resolvedPath) && !isNodeImport(resolvedPath, nodeImports)) {
+          return rawResolved;
         }
 
         // Resolve as absolute path external
@@ -282,7 +292,7 @@ export function externals(opts: ExternalsOptions): Plugin {
       return {
         code: s.toString(),
         map: outputOpts.sourcemap
-          ? s.generateMap({ hires: true, source: chunk.fileName }).toString()
+          ? s.generateMap({ hires: "boundary", source: chunk.fileName }).toString()
           : undefined,
       };
     },
@@ -352,9 +362,9 @@ export function resolveTraceDeps(
 
 // ---- Internal utils ----
 
-const TRACED_ID_PREFIX = "fastnode:traced/";
+const TRACED_ID_PREFIX = "nitro:traced/";
 
-const TRACED_ID_RE = /(?<=["'`])fastnode:traced\/\d+\/[^"'`]+(?=["'`])/g;
+const TRACED_ID_RE = /(?<=["'`])nitro:traced\/\d+\/[^"'`]+(?=["'`])/g;
 
 // `require()` in bundled CommonJS goes through Rolldown's shared `__require`
 // helper (`createRequire(import.meta.url)`), so relative ids resolve from the
@@ -454,7 +464,6 @@ function toImport(id: string): string | undefined {
   } else if (IMPORT_RE.test(id)) {
     return id;
   }
-  return undefined;
 }
 
 function guessSubpath(path: string, conditions: string[]): string | undefined {
@@ -477,7 +486,7 @@ function guessSubpath(path: string, conditions: string[]): string | undefined {
       return e.subpath === "./" ? normalize(name) : join(name, e.subpath);
     }
     if (e.fsPath.includes("*")) {
-      const fsPathRe: RegExp = new RegExp(
+      const fsPathRe = new RegExp(
         "^" + escapeRegExp(e.fsPath).replace(String.raw`\*`, "(.+?)") + "$"
       );
       if (fsPathRe.test(subpath)) {
@@ -488,7 +497,6 @@ function guessSubpath(path: string, conditions: string[]): string | undefined {
       }
     }
   }
-  return undefined;
 }
 
 function getPkgJSON(dir: string): PackageJson | undefined {
@@ -503,7 +511,6 @@ function getPkgJSON(dir: string): PackageJson | undefined {
   } catch {
     /* ignore */
   }
-  return undefined;
 }
 
 // Based on mlly
@@ -519,4 +526,45 @@ function flattenExports(
     }
     return typeof value === "object" ? flattenExports(value, _subPath) : [];
   });
+}
+
+const ESM_SYNTAX_RE =
+  /(?:[\s;]|^)(?:import[\s\w*,{}]*from|import\s*["'*{]|export\b\s*(?:[*{]|default|class|type|function|const|var|let|async function)|import\.meta\b)/m;
+
+const CJS_SYNTAX_RE = /\bmodule\.exports\b|\bexports\.\w|\brequire\s*\(/;
+
+/**
+ * Whether Node.js can import a resolved file natively (cached by path).
+ *
+ * A `.js` file with ESM syntax outside of a `"type": "module"` scope is written for
+ * bundlers (e.g. `dayjs/esm`, with extensionless relative imports) and must be bundled.
+ * Files with CommonJS syntax are left to Node.js.
+ */
+function isNodeImport(path: string, cache: Map<string, boolean>): boolean {
+  if (!path.endsWith(".js")) {
+    return true;
+  }
+  let result = cache.get(path);
+  if (result === undefined) {
+    result = isModuleScope(path);
+    if (!result) {
+      let code = "";
+      try {
+        code = readFileSync(path, "utf8");
+      } catch {
+        /* ignore */
+      }
+      result = !ESM_SYNTAX_RE.test(code) || CJS_SYNTAX_RE.test(code);
+    }
+    cache.set(path, result);
+  }
+  return result;
+}
+
+function isModuleScope(path: string): boolean {
+  try {
+    return getPackageScope(path)?.type === "module";
+  } catch {
+    return false;
+  }
 }

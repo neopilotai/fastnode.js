@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 
-const digitalOcean = defineFastnodePreset(
+const digitalOcean = defineNitroPreset(
   {
     extends: "node-server",
     serveStatic: true,

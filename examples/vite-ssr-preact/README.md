@@ -1,23 +1,23 @@
-Set up server-side rendering (SSR) with Preact, Vite, and Fastnode. This setup enables streaming HTML responses, automatic asset management, and client hydration.
+Set up server-side rendering (SSR) with Preact, Vite, and Nitro. This setup enables streaming HTML responses, automatic asset management, and client hydration.
 
 ## Overview
 
-1. Add the Fastnode Vite plugin to your Vite config
+1. Add the Nitro Vite plugin to your Vite config
 2. Configure client and server entry points
 3. Create a server entry that renders your app to HTML
 4. Create a client entry that hydrates the server-rendered HTML
 
 ## 1. Configure Vite
 
-Add the Fastnode and Preact plugins to your Vite config. Define the `client` environment with your client entry point:
+Add the Nitro and Preact plugins to your Vite config. Define the `client` environment with your client entry point:
 
 ```js [vite.config.mjs]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 import preact from "@preact/preset-vite";
 
 export default defineConfig({
-  plugins: [fastnode(), preact()],
+  plugins: [nitro(), preact()],
   environments: {
     client: {
       build: {
@@ -30,7 +30,7 @@ export default defineConfig({
 });
 ```
 
-The `environments.client` configuration tells Vite which file to use as the browser entry point. Fastnode automatically detects the SSR entry from a file named `entry-server` in `app/`, `src/`, or the project root.
+The `environments.client` configuration tells Vite which file to use as the browser entry point. Nitro automatically detects the SSR entry from a file named `entry-server` in `app/`, `src/`, or the project root.
 
 ## 2. Create the App Component
 
@@ -82,7 +82,7 @@ function Root(props: { url: URL }) {
         <script type="module" src={assets.entry} />
       </head>
       <body>
-        <h1 className="hero">Fastnode + Vite + Preact</h1>
+        <h1 className="hero">Nitro + Vite + Preact</h1>
         <p>URL: {props.url.href}</p>
         <div id="app">
           <App />
@@ -93,7 +93,7 @@ function Root(props: { url: URL }) {
 }
 ```
 
-Import assets using the `?assets=client` and `?assets=ssr` query parameters. Fastnode collects CSS and JS assets from each entry point, and `merge()` combines them into a single manifest. The `assets` object provides arrays of stylesheet and script attributes, plus the client entry URL. Use `renderToReadableStream` to stream HTML as Preact renders, improving time-to-first-byte.
+Import assets using the `?assets=client` and `?assets=ssr` query parameters. Nitro collects CSS and JS assets from each entry point, and `merge()` combines them into a single manifest. The `assets` object provides arrays of stylesheet and script attributes, plus the client entry URL. Use `renderToReadableStream` to stream HTML as Preact renders, improving time-to-first-byte.
 
 ## 4. Create the Client Entry
 

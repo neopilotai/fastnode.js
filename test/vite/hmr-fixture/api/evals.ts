@@ -1,3 +1,3 @@
-import { fastnodeEvals } from "../fastnode-state.ts";
+import { nitroEvals } from "../nitro-state.ts";
 
-export default () => ({ fastnodeEvals });
+export default () => ({ nitroEvals });

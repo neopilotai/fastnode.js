@@ -4,7 +4,7 @@ export default async () => {
     envName: import.meta.envName,
     preset: import.meta.preset,
     prerender: import.meta.prerender,
-    fastnode: import.meta.fastnode,
+    nitro: import.meta.nitro,
     server: import.meta.server,
     client: import.meta.client,
     baseURL: import.meta.baseURL,

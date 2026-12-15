@@ -4,10 +4,10 @@ import { resolve } from "pathe";
 import { writeFile } from "../_utils/fs.ts";
 import { deps } from "../../utils/_deps.ts";
 import { ensureDep } from "../../utils/dep.ts";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
-export async function setupAzureFunctions(fastnode: Fastnode) {
-  const azure = (fastnode.options.azure ??= {});
+export async function setupAzureFunctions(nitro: Nitro) {
+  const azure = (nitro.options.azure ??= {});
   azure.functionsVersion ??= 4;
   if (azure.functionsVersion !== 3 && azure.functionsVersion !== 4) {
     throw new Error(
@@ -17,12 +17,12 @@ export async function setupAzureFunctions(fastnode: Fastnode) {
 
   if (azure.functionsVersion === 4) {
     const { reason, version } = deps["@azure/functions"];
-    const installedVersion = await getInstalledFunctionsVersion(fastnode.options.rootDir);
+    const installedVersion = await getInstalledFunctionsVersion(nitro.options.rootDir);
     if (!installedVersion) {
       const resolved = await ensureDep({
         id: "@azure/functions",
-        dir: fastnode.options.rootDir,
-        deps: fastnode.options.deps,
+        dir: nitro.options.rootDir,
+        deps: nitro.options.deps,
       });
       if (!resolved) {
         throw new Error(
@@ -34,18 +34,15 @@ export async function setupAzureFunctions(fastnode: Fastnode) {
         `\`@azure/functions@${installedVersion}\` is installed, but ${reason} requires \`@azure/functions@${version}\`. Please update it in your dependencies, or set \`azure.functionsVersion\` to \`3\` to use the legacy programming model.`
       );
     }
-    (fastnode.options.traceDeps ??= []).push("@azure/functions");
+    (nitro.options.traceDeps ??= []).push("@azure/functions");
   }
 
-  fastnode.options.entry = fastnode.options.entry.replace(
-    "{version}",
-    `v${azure.functionsVersion}`
-  );
+  nitro.options.entry = nitro.options.entry.replace("{version}", `v${azure.functionsVersion}`);
 }
 
-export async function writeFunctionFiles(fastnode: Fastnode) {
-  const serverDir = fastnode.options.output.serverDir;
-  if (fastnode.options.azure?.functionsVersion === 4) {
+export async function writeFunctionFiles(nitro: Nitro) {
+  const serverDir = nitro.options.output.serverDir;
+  if (nitro.options.azure?.functionsVersion === 4) {
     await writeFile(
       resolve(serverDir, "../package.json"),
       JSON.stringify({ private: true, type: "module", main: "functions/index.mjs" }, null, 2)

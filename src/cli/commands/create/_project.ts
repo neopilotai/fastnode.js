@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "pathe";
-import { pkgDir } from "#fastnode/meta";
+import { pkgDir } from "#nitro/meta";
 import { projectTemplates, sharedFiles } from "./_templates.ts";
 
 export { projectTemplates };
@@ -19,9 +19,9 @@ export interface CreateProjectResult {
 }
 
 /**
- * Create a new Fastnode project in `dir` from a template built into Fastnode.
+ * Create a new Nitro project in `dir` from a template built into Nitro.
  *
- * The `fastnode` dependency is pinned to the running Fastnode version.
+ * The `nitro` dependency is pinned to the running Nitro version.
  */
 export async function createProject(
   dir: string,
@@ -42,7 +42,7 @@ export async function createProject(
     private: true,
     type: "module",
     scripts: template.scripts,
-    dependencies: { fastnode: await fastnodeDependency() },
+    dependencies: { nitro: await nitroDependency() },
     devDependencies: sortKeys({
       "@types/node": "latest",
       typescript: "latest",
@@ -70,9 +70,9 @@ export async function isEmptyDir(dir: string): Promise<boolean> {
   return !existsSync(dir) || (await readdir(dir)).every((entry) => entry === ".git");
 }
 
-async function fastnodeDependency(): Promise<string> {
+async function nitroDependency(): Promise<string> {
   const { name, version } = JSON.parse(await readFile(join(pkgDir, "package.json"), "utf8"));
-  return name === "fastnode" ? `^${version}` : `npm:${name}@${version}`;
+  return name === "nitro" ? `^${version}` : `npm:${name}@${version}`;
 }
 
 function packageName(dir: string): string {
@@ -80,7 +80,7 @@ function packageName(dir: string): string {
     basename(dir)
       .toLowerCase()
       .replace(/[^\w.~-]+/g, "-")
-      .replace(/^[._-]+/, "") || "fastnode-app"
+      .replace(/^[._-]+/, "") || "nitro-app"
   );
 }
 

@@ -1,4 +1,4 @@
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
 import app from "./app.ts";
 import cache from "./cache.ts";
@@ -15,16 +15,18 @@ import routing from "./routing.ts";
 import runtimeConfig from "./runtime-config.ts";
 import serverAssets from "./server-assets.ts";
 import serverEntry from "./server-entry.ts";
+import services from "./services.ts";
 import tasks from "./tasks.ts";
 import tracing from "./tracing.ts";
 
 type VirtualTemplate = {
   id: string;
   template: string | (() => string | Promise<string>);
+  watchFiles?: () => string[];
 };
 
-export function virtualTemplates(fastnode: Fastnode, _polyfills: string[]): VirtualTemplate[] {
-  const fastnodeTemplates = [
+export function virtualTemplates(nitro: Nitro, _polyfills: string[]): VirtualTemplate[] {
+  const nitroTemplates = [
     app,
     cache,
     database,
@@ -40,14 +42,15 @@ export function virtualTemplates(fastnode: Fastnode, _polyfills: string[]): Virt
     runtimeConfig,
     serverAssets,
     serverEntry,
+    services,
     tasks,
     tracing,
-  ].flatMap((t) => t(fastnode, _polyfills));
+  ].flatMap((t) => t(nitro, _polyfills));
 
-  const customTemplates = Object.entries(fastnode.options.virtual).map(([id, template]) => ({
+  const customTemplates = Object.entries(nitro.options.virtual).map(([id, template]) => ({
     id,
     template,
   }));
 
-  return [...fastnodeTemplates, ...customTemplates];
+  return [...nitroTemplates, ...customTemplates];
 }

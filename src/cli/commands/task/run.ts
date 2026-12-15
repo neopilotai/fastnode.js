@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { consola } from "consola";
 import destr from "destr";
-import { loadOptions, runTask } from "fastnode/builder";
+import { loadOptions, runTask } from "../../../builder.ts";
 import { resolve } from "pathe";
 
 export default defineCommand({
@@ -43,7 +43,7 @@ export default defineCommand({
         },
         {
           cwd,
-          buildDir: options?.buildDir || ".fastnode",
+          buildDir: options?.buildDir || ".nitro",
         }
       );
       consola.success("Result:", result);

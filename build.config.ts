@@ -1,9 +1,12 @@
 import { defineBuildConfig } from "obuild/config";
 
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { resolveModulePath } from "exsolve";
+import { dirname, join } from "pathe";
 import type { CodeSplittingOptions } from "rolldown";
 import { glob } from "tinyglobby";
+import { rewriteSelfImports } from "./scripts/_dts-self-imports.ts";
 import { deps } from "./src/utils/_deps.ts";
 import type { DepMeta } from "./src/utils/_deps.ts";
 
@@ -33,7 +36,13 @@ export default defineBuildConfig({
   entries: [
     {
       type: "bundle",
-      input: ["src/builder.ts", "src/cli/index.ts", "src/types/index.ts", "src/vite.ts"],
+      input: [
+        "src/builder.ts",
+        "src/cli/index.ts",
+        "src/rsbuild.ts",
+        "src/types/index.ts",
+        "src/vite.ts",
+      ],
       minifyLibs: true,
       license: { gzip: true },
     },
@@ -46,13 +55,13 @@ export default defineBuildConfig({
       minifyLibs: true,
       dts: { entry: "src/runtime/**/*.ts", generator: "oxc" },
       rolldown: {
-        // Keep side-effect imports of virtual modules (e.g. `import "#fastnode/virtual/polyfills"`)
+        // Keep side-effect imports of virtual modules (e.g. `import "#nitro/virtual/polyfills"`)
         treeshake: {
           moduleSideEffects: (id, external) => (external ? id.startsWith("#") : undefined),
         },
         plugins: [
           {
-            name: "fastnode:runtime-chunks",
+            name: "nitro:runtime-chunks",
             outputOptions: (o) => ({
               ...o,
               chunkFileNames: (chunk) =>
@@ -61,11 +70,10 @@ export default defineBuildConfig({
             // Polyfills are always imported first in source, but rolldown hoists chunk and other
             // external imports above them. Move them back so they still evaluate first.
             renderChunk(code) {
-              const polyfillsImport = `import "#fastnode/virtual/polyfills";\n`;
+              const polyfillsImport = `import "#nitro/virtual/polyfills";\n`;
               if (code.includes(polyfillsImport)) {
                 return polyfillsImport + code.replace(polyfillsImport, "");
               }
-              return undefined;
             },
           },
         ],
@@ -108,8 +116,8 @@ export default defineBuildConfig({
 
       config.external ??= [];
       (config.external as (string | RegExp)[]).push(
-        "fastnode",
-        ...Object.keys(pkg.exports || {}).map((key) => key.replace(/^./, "fastnode")),
+        "nitro",
+        ...Object.keys(pkg.exports || {}).map((key) => key.replace(/^./, "nitro")),
         ...Object.keys(pkg.dependencies),
         ...optionalDeps,
         "typescript",
@@ -117,6 +125,7 @@ export default defineBuildConfig({
         "@scalar/api-reference",
         "cloudflare:workers",
         "@cloudflare/workers-types",
+        "@rsbuild/core",
         // unplugin deps
         "@rspack/core",
         "@farmfe/core",
@@ -149,17 +158,13 @@ export default defineBuildConfig({
         if (chunk.moduleIds.every((id) => /src[/\\]cli[/\\]/.test(id))) {
           return `cli/_chunks/[name].mjs`;
         }
-        if (chunk.moduleIds.every((id) => /build[/\\]builders[/\\]vite[/\\]/.test(id))) {
+        if (chunk.moduleIds.every((id) => /build[/\\]vite[/\\]/.test(id))) {
           return `_build/vite.[name].mjs`;
         }
-        if (chunk.moduleIds.every((id) => /build[/\\]builders[/\\]rolldown[/\\]/.test(id))) {
+        if (chunk.moduleIds.every((id) => /build[/\\]rolldown[/\\]/.test(id))) {
           return `_build/rolldown.mjs`;
         }
-        if (
-          chunk.moduleIds.every((id) =>
-            /build[/\\]builders[/\\]rollup[/\\]|build[/\\]plugins/.test(id)
-          )
-        ) {
+        if (chunk.moduleIds.every((id) => /build[/\\]rollup[/\\]|build[/\\]plugins/.test(id))) {
           return `_build/rollup.mjs`;
         }
         if (chunk.moduleIds.every((id) => /src[/\\]dev[/\\]|src[/\\]runtime/.test(id))) {
@@ -176,7 +181,7 @@ export default defineBuildConfig({
         if (chunk.moduleIds.every((id) => /src[/\\](runner|dev|runtime)/.test(id))) {
           return `_chunks/dev.mjs`;
         }
-        return "_chunks/fastnode.mjs";
+        return "_chunks/nitro.mjs";
       };
     },
     async end() {
@@ -205,11 +210,40 @@ export default defineBuildConfig({
         }
       }
 
+      // `unwasm/plugin/rspack` (bundled) uses a loader file next to it
+      const unwasmLoader = join(
+        dirname(resolveModulePath("unwasm/plugin/rspack", { from: import.meta.url })),
+        "rspack-loader.cjs"
+      );
+      for (const file of await glob("dist/**/*.mjs")) {
+        if ((await readFile(file, "utf8")).includes("rspack-loader.cjs")) {
+          await copyFile(unwasmLoader, join(dirname(file), "rspack-loader.cjs"));
+        }
+      }
+
       // Vite types
       await writeFile(
         "dist/vite.d.mts",
-        `import "vite/client";\nimport "fastnode/vite/types";\n${await readFile("dist/vite.d.mts", "utf8")}`
+        `import "vite/client";\nimport "nitro/vite/types";\n${await readFile("dist/vite.d.mts", "utf8")}`
       );
+
+      // Rsbuild types
+      await writeFile(
+        "dist/rsbuild.d.mts",
+        `import "nitro/rsbuild/types";\n${await readFile("dist/rsbuild.d.mts", "utf8")}`
+      );
+
+      // Self imports of build code types (also `declare module` augmentations), relative so that they
+      // do not depend on the package name (runtime types import `nitro/*` like the runtime code)
+      for (const file of await glob("dist/**/*.d.mts", {
+        ignore: ["dist/runtime/**", "dist/presets/*/runtime/**"],
+      })) {
+        const code = await readFile(file, "utf8");
+        const updated = rewriteSelfImports(code, { file, exports: pkg.exports });
+        if (updated !== code) {
+          await writeFile(file, updated);
+        }
+      }
     },
   },
 });

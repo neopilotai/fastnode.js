@@ -1,4 +1,4 @@
-import { useKV } from "fastnode/kv";
+import { useKV } from "nitro/kv";
 
 export default async () => {
   const serverAssets = useKV("assets/server");

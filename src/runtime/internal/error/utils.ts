@@ -1,7 +1,7 @@
 import type { H3Event, HTTPError, HTTPEvent } from "h3";
-import type { FastnodeErrorHandler } from "fastnode/types";
+import type { NitroErrorHandler } from "nitro/types";
 
-export function defineErrorHandler(handler: FastnodeErrorHandler): FastnodeErrorHandler {
+export function defineErrorHandler(handler: NitroErrorHandler): NitroErrorHandler {
   return handler;
 }
 

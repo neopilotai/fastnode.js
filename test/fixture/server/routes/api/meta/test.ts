@@ -1,4 +1,4 @@
-import { defineRouteMeta } from "fastnode";
+import { defineRouteMeta } from "nitro";
 
 defineRouteMeta({
   openAPI: {

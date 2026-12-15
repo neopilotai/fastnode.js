@@ -1,24 +1,24 @@
 import { execa, execaSync } from "execa";
 import { getRandomPort } from "get-port-please";
 import { describe } from "vitest";
-import { setupTest, testFastnode } from "../tests.ts";
+import { setupTest, testNitro } from "../tests.ts";
 import { testCloseHook } from "./_close-hook.ts";
 import { waitForServer } from "./_wait-for-server.ts";
 import { testUnixSocket } from "./_unix-socket.ts";
 
 const hasDeno = execaSync("deno", ["--version"], { stdio: "ignore", reject: false }).exitCode === 0;
 
-describe.runIf(hasDeno)("fastnode:preset:deno-server", async () => {
+describe.runIf(hasDeno)("nitro:preset:deno-server", async () => {
   const ctx = await setupTest("deno-server");
-  testFastnode(ctx, async () => {
+  testNitro(ctx, async () => {
     const port = await getRandomPort();
     const p = execa("deno", ["task", "start"], {
       cwd: ctx.outDir,
       stdio: process.env.TEST_DEBUG ? "inherit" : "ignore",
       reject: false,
       env: {
-        FASTNODE_PORT: String(port),
-        FASTNODE_HOST: "127.0.0.1",
+        NITRO_PORT: String(port),
+        NITRO_HOST: "127.0.0.1",
       },
     });
     ctx.server = {

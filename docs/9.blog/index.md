@@ -1,3 +1,3 @@
 # Blog
 
-Fastnode blog posts.
+Nitro blog posts.

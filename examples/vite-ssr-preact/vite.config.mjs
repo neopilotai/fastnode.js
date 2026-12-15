@@ -1,9 +1,9 @@
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 import preact from "@preact/preset-vite";
 
 export default defineConfig({
-  plugins: [fastnode(), preact()],
+  plugins: [nitro(), preact()],
   environments: {
     client: {
       build: {

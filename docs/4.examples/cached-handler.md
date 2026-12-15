@@ -12,8 +12,8 @@ icon: i-lucide-clock
 
 ::code-tree{defaultValue="server.ts" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({});
 ```
@@ -22,19 +22,19 @@ export default defineConfig({});
 {
   "type": "module",
   "scripts": {
-    "dev": "fastnode dev",
-    "build": "fastnode build"
+    "dev": "nitro dev",
+    "build": "nitro build"
   },
   "devDependencies": {
-    "fastnode": "latest",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
 ```
 
 ```ts [server.ts]
-import { html } from "fastnode";
-import { defineCachedHandler } from "fastnode/cache";
+import { html } from "nitro";
+import { defineCachedHandler } from "nitro/cache";
 
 export default defineCachedHandler(
   async () => {
@@ -50,15 +50,15 @@ export default defineCachedHandler(
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig"
+  "extends": "nitro/tsconfig"
 }
 ```
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ::
@@ -72,8 +72,8 @@ This example shows how to cache an expensive operation (a 500 ms delay) and cond
 ## How It Works
 
 ```ts [server.ts]
-import { html } from "fastnode";
-import { defineCachedHandler } from "fastnode/cache";
+import { html } from "nitro";
+import { defineCachedHandler } from "nitro/cache";
 
 export default defineCachedHandler(
   async () => {

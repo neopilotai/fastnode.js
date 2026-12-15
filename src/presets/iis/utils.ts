@@ -3,27 +3,21 @@ import { readFile } from "node:fs/promises";
 import { defu } from "defu";
 import { writeFile } from "../_utils/fs.ts";
 import { importDep } from "../../utils/dep.ts";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import { resolve } from "pathe";
 
-export async function writeIISFiles(fastnode: Fastnode) {
-  await writeFile(
-    resolve(fastnode.options.output.dir, "web.config"),
-    await iisXmlTemplate(fastnode)
-  );
+export async function writeIISFiles(nitro: Nitro) {
+  await writeFile(resolve(nitro.options.output.dir, "web.config"), await iisXmlTemplate(nitro));
 }
 
-export async function writeIISNodeFiles(fastnode: Fastnode) {
-  await writeFile(
-    resolve(fastnode.options.output.dir, "web.config"),
-    await iisnodeXmlTemplate(fastnode)
-  );
+export async function writeIISNodeFiles(nitro: Nitro) {
+  await writeFile(resolve(nitro.options.output.dir, "web.config"), await iisnodeXmlTemplate(nitro));
 
   await writeFile(
-    resolve(fastnode.options.output.dir, "index.js"),
+    resolve(nitro.options.output.dir, "index.js"),
     /*js */ `
     if (process.env.PORT.startsWith('\\\\')) {
-      process.env.FASTNODE_UNIX_SOCKET = process.env.PORT
+      process.env.NITRO_UNIX_SOCKET = process.env.PORT
       delete process.env.PORT
     }
     import('./server/index.mjs');
@@ -31,8 +25,8 @@ export async function writeIISNodeFiles(fastnode: Fastnode) {
   );
 }
 
-async function iisnodeXmlTemplate(fastnode: Fastnode) {
-  const path = resolve(fastnode.options.rootDir, "web.config");
+async function iisnodeXmlTemplate(nitro: Nitro) {
+  const path = resolve(nitro.options.rootDir, "web.config");
   const originalString = /* xml */ `<?xml version="1.0" encoding="utf-8"?>
   <!--
        This configuration file is required if iisnode is used to run node processes behind
@@ -100,21 +94,21 @@ async function iisnodeXmlTemplate(fastnode: Fastnode) {
 `;
   if (existsSync(path)) {
     const fileString = await readFile(path, "utf8");
-    const originalWebConfig: Record<string, unknown> = await parseXmlDoc(originalString, fastnode);
-    const fileWebConfig: Record<string, unknown> = await parseXmlDoc(fileString, fastnode);
+    const originalWebConfig: Record<string, unknown> = await parseXmlDoc(originalString, nitro);
+    const fileWebConfig: Record<string, unknown> = await parseXmlDoc(fileString, nitro);
 
-    if (fastnode.options.iis?.mergeConfig && !fastnode.options.iis.overrideConfig) {
-      return buildNewXmlDoc(defu(fileWebConfig, originalWebConfig), fastnode);
+    if (nitro.options.iis?.mergeConfig && !nitro.options.iis.overrideConfig) {
+      return buildNewXmlDoc(defu(fileWebConfig, originalWebConfig), nitro);
     }
-    if (fastnode.options.iis?.overrideConfig) {
-      return buildNewXmlDoc({ ...fileWebConfig }, fastnode);
+    if (nitro.options.iis?.overrideConfig) {
+      return buildNewXmlDoc({ ...fileWebConfig }, nitro);
     }
   }
   return originalString;
 }
 
-async function iisXmlTemplate(fastnode: Fastnode) {
-  const path = resolve(fastnode.options.rootDir, "web.config");
+async function iisXmlTemplate(nitro: Nitro) {
+  const path = resolve(nitro.options.rootDir, "web.config");
   const originalString = /* xml */ `<?xml version="1.0" encoding="UTF-8"?>
 <configuration>
   <system.webServer>
@@ -132,33 +126,33 @@ async function iisXmlTemplate(fastnode: Fastnode) {
 `;
   if (existsSync(path)) {
     const fileString = await readFile(path, "utf8");
-    const originalWebConfig: Record<string, unknown> = await parseXmlDoc(originalString, fastnode);
-    const fileWebConfig: Record<string, unknown> = await parseXmlDoc(fileString, fastnode);
+    const originalWebConfig: Record<string, unknown> = await parseXmlDoc(originalString, nitro);
+    const fileWebConfig: Record<string, unknown> = await parseXmlDoc(fileString, nitro);
 
-    if (fastnode.options.iis?.mergeConfig && !fastnode.options.iis.overrideConfig) {
-      return buildNewXmlDoc(defu(fileWebConfig, originalWebConfig), fastnode);
+    if (nitro.options.iis?.mergeConfig && !nitro.options.iis.overrideConfig) {
+      return buildNewXmlDoc(defu(fileWebConfig, originalWebConfig), nitro);
     }
-    if (fastnode.options.iis?.overrideConfig) {
-      return buildNewXmlDoc({ ...fileWebConfig }, fastnode);
+    if (nitro.options.iis?.overrideConfig) {
+      return buildNewXmlDoc({ ...fileWebConfig }, nitro);
     }
   }
   return originalString;
 }
 
 //  XML Helpers
-function importXml2js(fastnode: Fastnode) {
+function importXml2js(nitro: Nitro) {
   return importDep({
     id: "xml2js",
-    dir: fastnode.options.rootDir,
-    deps: fastnode.options.deps,
+    dir: nitro.options.rootDir,
+    deps: nitro.options.deps,
   });
 }
 
-async function parseXmlDoc(xml: string, fastnode: Fastnode): Promise<Record<string, unknown>> {
+async function parseXmlDoc(xml: string, nitro: Nitro): Promise<Record<string, unknown>> {
   if (xml === undefined || !xml) {
     return {};
   }
-  const { Parser } = await importXml2js(fastnode);
+  const { Parser } = await importXml2js(nitro);
   const parser = new Parser({ explicitArray: false });
   let parsedRecord: Record<string, unknown> = {};
   parser.parseString(xml, (_, r) => {
@@ -167,11 +161,8 @@ async function parseXmlDoc(xml: string, fastnode: Fastnode): Promise<Record<stri
   return parsedRecord;
 }
 
-async function buildNewXmlDoc(
-  xmlObj: Record<string, unknown>,
-  fastnode: Fastnode
-): Promise<string> {
-  const { Builder } = await importXml2js(fastnode);
+async function buildNewXmlDoc(xmlObj: Record<string, unknown>, nitro: Nitro): Promise<string> {
+  const { Builder } = await importXml2js(nitro);
   const builder = new Builder();
   return builder.buildObject({ ...xmlObj });
 }

@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { dirname, join } from "pathe";
-import { pkgDir } from "#fastnode/meta";
+import { pkgDir } from "#nitro/meta";
 import { afterAll, describe, expect, it } from "vitest";
-import { build, createFastnode, prepare } from "../../src/builder.ts";
+import { build, createNitro, prepare } from "../../src/builder.ts";
 
 // Rolldown places its runtime (and the `__require` helper) in the only chunk
 // that uses it, here `_libs/pkg-cjs.mjs`, or in `index.mjs` when inlined.
@@ -52,14 +52,14 @@ afterAll(() => {
 
 describe("externals: traced require() from the rolldown runtime chunk", () => {
   it.each([false, true])("inlineDynamicImports: %s", async (inlineDynamicImports) => {
-    const rootDir = mkdtempSync(join(tmpdir(), "fastnode-externals-require-"));
+    const rootDir = mkdtempSync(join(tmpdir(), "nitro-externals-require-"));
     tmpDirs.push(rootDir);
     for (const [path, contents] of Object.entries(appFiles)) {
       mkdirSync(dirname(join(rootDir, path)), { recursive: true });
       writeFileSync(join(rootDir, path), contents);
     }
-    symlinkSync(pkgDir, join(rootDir, "node_modules/fastnode"), "junction");
-    const fastnode = await createFastnode({
+    symlinkSync(pkgDir, join(rootDir, "node_modules/nitro"), "junction");
+    const nitro = await createNitro({
       rootDir,
       builder: "rolldown",
       preset: "standard",
@@ -68,12 +68,12 @@ describe("externals: traced require() from the rolldown runtime chunk", () => {
       logLevel: 0,
     });
     try {
-      await prepare(fastnode);
-      await build(fastnode);
+      await prepare(nitro);
+      await build(nitro);
     } finally {
-      await fastnode.close();
+      await nitro.close();
     }
-    const entry = join(fastnode.options.output.serverDir, "index.mjs");
+    const entry = join(nitro.options.output.serverDir, "index.mjs");
     const { default: server } = await import(pathToFileURL(entry).href);
     const res = await server.fetch(new Request("http://localhost/"));
     expect(await res.json()).toEqual({ lib: "@fixture/lib@1.0.0", nested: "@fixture/lib@2.0.0" });

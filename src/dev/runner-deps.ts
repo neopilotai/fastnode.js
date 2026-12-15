@@ -1,6 +1,6 @@
 import type { RunnerName } from "env-runner";
 import type { MiniflareEnvRunnerOptions } from "env-runner/runners/miniflare";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 
 import { pathToFileURL } from "node:url";
 import { resolveModulePath } from "exsolve";
@@ -29,17 +29,17 @@ type MiniflareRunnerDeps = Pick<
  * optional import (or a degraded mode).
  */
 export async function resolveRunnerDeps(
-  fastnode: Fastnode,
+  nitro: Nitro,
   runner: RunnerName
 ): Promise<Record<string, unknown>> {
   switch (runner) {
     case "miniflare": {
-      return resolveMiniflareDeps(fastnode);
+      return resolveMiniflareDeps(nitro);
     }
     case "netlify": {
       // `@netlify/runtime` is instantiated inside the worker thread, so it can
       // only be handed over as a specifier, never as an imported module.
-      return { netlifyRuntime: _resolve("@netlify/runtime", fastnode.options.rootDir) };
+      return { netlifyRuntime: _resolve("@netlify/runtime", nitro.options.rootDir) };
     }
     default: {
       return {};
@@ -47,14 +47,14 @@ export async function resolveRunnerDeps(
   }
 }
 
-async function resolveMiniflareDeps(fastnode: Fastnode): Promise<MiniflareRunnerDeps> {
-  const { rootDir } = fastnode.options;
+async function resolveMiniflareDeps(nitro: Nitro): Promise<MiniflareRunnerDeps> {
+  const { rootDir } = nitro.options;
   const miniflare = await ensureDep({
     id: "miniflare",
     dir: rootDir,
-    deps: fastnode.options.deps,
+    deps: nitro.options.deps,
   });
-  const inline = fastnode.options.cloudflare?.wrangler;
+  const inline = nitro.options.cloudflare?.wrangler;
   const configPath = await findNearestFile(["wrangler.json", "wrangler.jsonc", "wrangler.toml"], {
     startingFrom: rootDir,
   }).catch(() => undefined);
@@ -65,7 +65,7 @@ async function resolveMiniflareDeps(fastnode: Fastnode): Promise<MiniflareRunner
     wranglerModule: _resolve("wrangler", rootDir),
     wrangler: inline && Object.keys(inline).length > 0 ? inline : Boolean(configPath),
     wranglerConfigPath: configPath,
-    wranglerEnv: fastnode.options.cloudflare?.wranglerEnv,
+    wranglerEnv: nitro.options.cloudflare?.wranglerEnv,
     // The dev bundle imports Node.js built-ins that workerd only provides at recent dates
     compatibilityDate: "latest",
     miniflareOptions: {

@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
-import type { Fastnode } from "fastnode/types";
-import { presetsDir } from "#fastnode/meta";
+import { defineNitroPreset } from "../_utils/preset.ts";
+import type { Nitro } from "nitro/types";
+import { presetsDir } from "#nitro/meta";
 import { join } from "pathe";
 import { importDep } from "../../utils/dep.ts";
 import { generateFunctionFiles, generateStaticFiles, resolveVercelRuntime } from "./utils.ts";
@@ -14,7 +14,7 @@ export type { VercelOptions as PresetOptions } from "./types.ts";
 
 // https://vercel.com/docs/build-output-api/v3
 
-const vercel = defineFastnodePreset(
+const vercel = defineNitroPreset(
   {
     entry: "./vercel/runtime/vercel.{format}",
     manifest: {
@@ -22,7 +22,7 @@ const vercel = defineFastnodePreset(
     },
     vercel: {
       skewProtection: !!process.env.VERCEL_SKEW_PROTECTION_ENABLED,
-      immutableStaticFiles: !!process.env.FASTNODE_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
+      immutableStaticFiles: !!process.env.NITRO_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
       cronHandlerRoute: "/_vercel/cron",
     },
     output: {
@@ -35,64 +35,64 @@ const vercel = defineFastnodePreset(
       deploy: "npx vercel deploy --prebuilt",
     },
     hooks: {
-      "build:before": async (fastnode: Fastnode) => {
-        const logger = fastnode.logger.withTag("vercel");
+      "build:before": async (nitro: Nitro) => {
+        const logger = nitro.logger.withTag("vercel");
 
         // Immutable static files
-        setupImmutableStaticFiles(fastnode);
+        setupImmutableStaticFiles(nitro);
 
         // Runtime
-        const runtime = await resolveVercelRuntime(fastnode);
-        if (runtime.startsWith("bun") && !fastnode.options.exportConditions!.includes("bun")) {
-          fastnode.options.exportConditions!.push("bun");
+        const runtime = await resolveVercelRuntime(nitro);
+        if (runtime.startsWith("bun") && !nitro.options.exportConditions!.includes("bun")) {
+          nitro.options.exportConditions!.push("bun");
         }
         logger.info(`Using \`${runtime}\` runtime.`);
 
         // Entry handler format
-        let serverFormat = fastnode.options.vercel?.entryFormat;
+        let serverFormat = nitro.options.vercel?.entryFormat;
         if (!serverFormat) {
-          const hasNodeHandler = fastnode.routing.routes.routes
+          const hasNodeHandler = nitro.routing.routes.routes
             .flatMap((r) => r.data)
             .some((h) => h.format === "node");
           serverFormat = hasNodeHandler ? "node" : "web";
         }
         logger.info(`Using \`${serverFormat}\` entry format.`);
-        fastnode.options.entry = fastnode.options.entry.replace("{format}", serverFormat);
+        nitro.options.entry = nitro.options.entry.replace("{format}", serverFormat);
 
         // Export tracing-channel spans to the Vercel runtime. Registered first
         // (unshift) so it subscribes to the traced channels at startup, before
         // any request is handled.
-        if (fastnode.options.tracingChannel) {
-          fastnode.options.plugins ??= [];
-          fastnode.options.plugins.unshift(join(presetsDir, "vercel/runtime/telemetry/plugin"));
+        if (nitro.options.tracingChannel) {
+          nitro.options.plugins ??= [];
+          nitro.options.plugins.unshift(join(presetsDir, "vercel/runtime/telemetry/plugin"));
         }
 
         // Scheduled tasks
-        if (getVercelSchedulesMode(fastnode.options)) {
-          setupVercelSchedules(fastnode);
+        if (getVercelSchedulesMode(nitro.options)) {
+          setupVercelSchedules(nitro);
         } else if (
-          fastnode.options.experimental.tasks &&
-          Object.keys(fastnode.options.scheduledTasks || {}).length > 0
+          nitro.options.experimental.tasks &&
+          Object.keys(nitro.options.scheduledTasks || {}).length > 0
         ) {
-          fastnode.options.handlers.push({
-            route: fastnode.options.vercel!.cronHandlerRoute || "/_vercel/cron",
+          nitro.options.handlers.push({
+            route: nitro.options.vercel!.cronHandlerRoute || "/_vercel/cron",
             lazy: true,
             handler: join(presetsDir, "vercel/runtime/cron-handler"),
           });
         }
 
         // Queue consumer handler
-        const queues = fastnode.options.vercel?.queues;
+        const queues = nitro.options.vercel?.queues;
         if (queues?.triggers?.length) {
           await importDep({
             id: "@vercel/queue",
-            dir: fastnode.options.rootDir,
-            deps: fastnode.options.deps,
+            dir: nitro.options.rootDir,
+            deps: nitro.options.deps,
           });
 
           const handlerRoute = queues.handlerRoute || "/_vercel/queues/consumer";
 
-          fastnode.options.handlers.push({
+          nitro.options.handlers.push({
             route: handlerRoute,
             lazy: true,
             handler: join(presetsDir, "vercel/runtime/queue-handler"),
@@ -101,18 +101,18 @@ const vercel = defineFastnodePreset(
           const queueTriggers: VercelFunctionTrigger[] = queues.triggers.map(
             ({ topic, ...opts }) => ({ type: "queue/v2beta", topic, ...opts })
           );
-          fastnode.options.vercel ??= {};
-          fastnode.options.vercel.functionRules ??= {};
-          const existingRule = fastnode.options.vercel.functionRules[handlerRoute];
-          fastnode.options.vercel.functionRules[handlerRoute] = {
+          nitro.options.vercel ??= {};
+          nitro.options.vercel.functionRules ??= {};
+          const existingRule = nitro.options.vercel.functionRules[handlerRoute];
+          nitro.options.vercel.functionRules[handlerRoute] = {
             ...existingRule,
             experimentalTriggers: [...(existingRule?.experimentalTriggers || []), ...queueTriggers],
           };
         }
       },
-      async compiled(fastnode: Fastnode) {
-        await generateFunctionFiles(fastnode);
-        await generateImmutableManifest(fastnode);
+      async compiled(nitro: Nitro) {
+        await generateFunctionFiles(nitro);
+        await generateImmutableManifest(nitro);
       },
     },
   },
@@ -122,7 +122,7 @@ const vercel = defineFastnodePreset(
   }
 );
 
-const vercelStatic = defineFastnodePreset(
+const vercelStatic = defineNitroPreset(
   {
     extends: "static",
     manifest: {
@@ -130,7 +130,7 @@ const vercelStatic = defineFastnodePreset(
     },
     vercel: {
       skewProtection: !!process.env.VERCEL_SKEW_PROTECTION_ENABLED,
-      immutableStaticFiles: !!process.env.FASTNODE_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
+      immutableStaticFiles: !!process.env.NITRO_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
     },
     output: {
       dir: "{{ rootDir }}/.vercel/output",
@@ -140,13 +140,13 @@ const vercelStatic = defineFastnodePreset(
       preview: "npx serve ./static",
     },
     hooks: {
-      "build:before": (fastnode: Fastnode) => {
+      "build:before": (nitro: Nitro) => {
         // Immutable static files (opt-in, guarded by Vercel platform support)
-        setupImmutableStaticFiles(fastnode);
+        setupImmutableStaticFiles(nitro);
       },
-      async compiled(fastnode: Fastnode) {
-        await generateStaticFiles(fastnode);
-        await generateImmutableManifest(fastnode);
+      async compiled(nitro: Nitro) {
+        await generateStaticFiles(nitro);
+        await generateImmutableManifest(nitro);
       },
     },
   },
@@ -157,9 +157,9 @@ const vercelStatic = defineFastnodePreset(
   }
 );
 
-export const vercelDev = defineFastnodePreset(
+export const vercelDev = defineNitroPreset(
   {
-    extends: "fastnode-dev",
+    extends: "nitro-dev",
     devServer: { runner: "vercel" },
     modules: [vercelDevModule],
   },

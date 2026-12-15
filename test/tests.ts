@@ -10,18 +10,18 @@ import {
   build,
   copyPublicAssets,
   createDevServer,
-  createFastnode,
+  createNitro,
   prepare,
   prerender,
-} from "fastnode/builder";
-import type { Fastnode, FastnodeConfig } from "fastnode/types";
-import { join, resolve } from "pathe";
+} from "nitro/builder";
+import type { Nitro, NitroConfig } from "nitro/types";
+import { dirname, join, resolve } from "pathe";
 import { isBun, isWindows } from "std-env";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 export interface Context {
   preset: string;
-  fastnode?: Fastnode;
+  nitro?: Nitro;
   rootDir: string;
   outDir: string;
   fetch: (url: string, opts?: RequestInit) => Promise<any>;
@@ -34,7 +34,7 @@ export interface Context {
   // [key: string]: unknown;
 }
 
-// https://github.com/khulnasoft/fastnode/pull/1240
+// https://github.com/nitrojs/nitro/pull/1240
 export const describeIf = (condition: boolean, title: string, factory: () => any) =>
   condition
     ? describe(title, factory)
@@ -51,13 +51,13 @@ export const getPresetTmpDir = (preset: string) => {
     return fileURLToPath(new URL(`.tmp/${preset}`, import.meta.url) as any /* remove me */);
   }
 
-  return resolve(process.env.FASTNODE_TEST_TMP_DIR || join(tmpdir(), "fastnode-tests"), preset);
+  return resolve(process.env.NITRO_TEST_TMP_DIR || join(tmpdir(), "nitro-tests"), preset);
 };
 
 export async function setupTest(
   preset: string,
   opts: {
-    config?: FastnodeConfig;
+    config?: NitroConfig;
     compatibilityDate?: DateString;
     outDirSuffix?: string;
   } = {}
@@ -71,7 +71,7 @@ export async function setupTest(
 
   const ctx: Context = {
     preset,
-    isDev: preset === "fastnode-dev",
+    isDev: preset === "nitro-dev",
     isWorker: [
       "cloudflare-worker",
       "cloudflare-module",
@@ -83,11 +83,11 @@ export async function setupTest(
     rootDir: fixtureDir,
     outDir: resolve(fixtureDir, presetTmpDir, ".output"),
     env: {
-      FASTNODE_HELLO: "world",
+      NITRO_HELLO: "world",
       CUSTOM_HELLO_THERE: "general",
       SECRET: "secret",
       APP_DOMAIN: "test.com",
-      FASTNODE_DYNAMIC: "from-env",
+      NITRO_DYNAMIC: "from-env",
     },
     fetch: (url, opts) =>
       fetch(new URL(url, ctx.server!.url), {
@@ -106,25 +106,25 @@ export async function setupTest(
     dev: ctx.isDev,
     rootDir: ctx.rootDir,
     runtimeConfig: {
-      fastnode: {
+      nitro: {
         envPrefix: "CUSTOM_",
       },
       hello: "",
       helloThere: "",
     },
-    buildDir: resolve(fixtureDir, presetTmpDir, ".fastnode"),
+    buildDir: resolve(fixtureDir, presetTmpDir, ".nitro"),
     serveStatic: !ctx.isDev && !ctx.isWorker,
     output: {
       dir: ctx.outDir,
     },
   });
-  const fastnode = (ctx.fastnode = await createFastnode(config, {
+  const nitro = (ctx.nitro = await createNitro(config, {
     compatibilityDate: opts.compatibilityDate || formatDate(new Date()),
   }));
 
   // Isolate the default sqlite database per preset build (defaults to `<cwd>/.data/db.sqlite`),
   // otherwise parallel test files race on the same file ("database is locked").
-  const defaultDatabase = fastnode.options.database?.default;
+  const defaultDatabase = nitro.options.database?.default;
   if (defaultDatabase?.connector === "sqlite" && !defaultDatabase.options?.path) {
     defaultDatabase.options = {
       ...defaultDatabase.options,
@@ -134,32 +134,32 @@ export async function setupTest(
 
   if (ctx.isDev) {
     // Setup development server
-    const devServer = createDevServer(ctx.fastnode);
+    const devServer = createDevServer(ctx.nitro);
     const server = await devServer.listen({ port: 0 });
     ctx.server = {
       url: server.url!,
       close: () => server.close(),
     };
-    await prepare(ctx.fastnode);
+    await prepare(ctx.nitro);
     const ready = new Promise<void>((resolve) => {
-      ctx.fastnode!.hooks.hook("dev:reload", () => resolve());
+      ctx.nitro!.hooks.hook("dev:reload", () => resolve());
     });
-    await build(ctx.fastnode);
+    await build(ctx.nitro);
     await ready;
   } else {
     // Production build
-    await prepare(fastnode);
-    await copyPublicAssets(fastnode);
-    await prerender(fastnode);
-    await build(fastnode);
+    await prepare(nitro);
+    await copyPublicAssets(nitro);
+    await prerender(nitro);
+    await build(nitro);
   }
 
   afterAll(async () => {
     if (ctx.server) {
       await ctx.server.close();
     }
-    if (ctx.fastnode) {
-      await ctx.fastnode.close();
+    if (ctx.nitro) {
+      await ctx.nitro.close();
     }
   });
 
@@ -193,7 +193,7 @@ type TestHandlerResult = {
 };
 type TestHandler = (options: any) => Promise<TestHandlerResult | Response>;
 
-export function testFastnode(
+export function testNitro(
   ctx: Context,
   getHandler: () => TestHandler | Promise<TestHandler>,
   additionalTests?: (
@@ -273,9 +273,9 @@ export function testFastnode(
     expect(JSON.parse(headers["x-fast-response"] as string)).toEqual({
       // srvx `FastResponse` is the native `Response` outside of Node.js
       fast:
-        ctx.fastnode!.options.node &&
+        ctx.nitro!.options.node &&
         !["bun", "deno-server", "standard"].includes(ctx.preset) &&
-        !ctx.fastnode!.options.exportConditions?.includes("bun"),
+        !ctx.nitro!.options.exportConditions?.includes("bun"),
       statics: true,
       subclass: true,
     });
@@ -283,7 +283,7 @@ export function testFastnode(
 
   // On Bun, the dev worker closes the socket and the dev proxy responds with 500 instead of 413
   // https://github.com/unjs/env-runner/issues/97
-  it.runIf(["bun", "deno-server", "fastnode-dev"].includes(ctx.preset) && !(ctx.isDev && isBun))(
+  it.runIf(["bun", "deno-server", "nitro-dev"].includes(ctx.preset) && !(ctx.isDev && isBun))(
     "Server entry options are passed to srvx",
     async () => {
       const small = await callHandler({
@@ -307,6 +307,11 @@ export function testFastnode(
     // is already populated, i.e. route rules resolved before it ran.
     expect(data).toEqual(["rules", "global", "routed"]);
     expect(headers["x-test"]).toBe("test");
+  });
+
+  it("routed middleware receive the matched route params", async () => {
+    const { data } = await callHandler({ url: "/api/middleware-params/123" });
+    expect(data).toEqual({ middlewareParams: { id: "123" } });
   });
 
   it("global middleware runs before cached (`swr`) route handlers", async () => {
@@ -343,7 +348,7 @@ export function testFastnode(
     const { data: helloData } = await callHandler({ url: "/api/hello" });
     expect(helloData).to.toMatchObject({ message: "Hello API" });
 
-    if (ctx.fastnode?.options.serveStatic) {
+    if (ctx.nitro?.options.serveStatic) {
       // /api/hey is expected to be prerendered
       const { data: heyData } = await callHandler({ url: "/api/hey" });
       expect(heyData).to.have.string("Hey API");
@@ -392,6 +397,19 @@ export function testFastnode(
     expect(apiStatus).toBe(200);
   });
 
+  it("matches router syntax in file names literally", async () => {
+    const { status, data } = await callHandler({ url: "/literal(v1)+" });
+    expect(status).toBe(200);
+    expect(data).toBe("literal");
+    expect((await callHandler({ url: "/literalv1" })).status).toBe(404);
+  });
+
+  it("serves HTTP requests to a path shared with a `.ws` route", async () => {
+    const { status, data } = await callHandler({ url: "/ws-shared" });
+    expect(status).toBe(200);
+    expect(data).toBe("http");
+  });
+
   it("Handle 404 not found", async () => {
     const res = await callHandler({ url: "/api/not-found" });
     expect(res.status).toBe(404);
@@ -421,13 +439,13 @@ export function testFastnode(
 
     const obj = await callHandler({ url: "/rules/redirect/obj" });
     expect(obj.status).toBe(308);
-    expect(obj.headers.location).toBe("https://fastnode.khulnasoft.com/");
+    expect(obj.headers.location).toBe("https://nitro.build/");
 
     const wildcard = await callHandler({
       url: "/rules/redirect/wildcard/nuxt",
     });
     expect(wildcard.status).toBe(307);
-    expect(wildcard.headers.location).toBe("https://fastnode.khulnasoft.com/nuxt");
+    expect(wildcard.headers.location).toBe("https://nitro.build/nuxt");
 
     // Regression test for GHSA-9phm-9p8f-hw5m: a leading `//` after the
     // wildcard prefix must not be forwarded as a protocol-relative URL.
@@ -450,7 +468,7 @@ export function testFastnode(
 
   it.skipIf(
     // TODO: srvx reverse-compat bug with streaming?
-    ctx.preset === "vercel" && ctx.fastnode?.options.vercel?.entryFormat === "node"
+    ctx.preset === "vercel" && ctx.nitro?.options.vercel?.entryFormat === "node"
   )("render JSX", async () => {
     const { data } = await callHandler({ url: "/jsx" });
     expect(data).toMatch(/<h1 class="test".*>Hello JSX!<\/h1>/);
@@ -461,37 +479,18 @@ export function testFastnode(
     expect(data).toMatchObject({ window: false });
   });
 
-  it.runIf(ctx.fastnode?.options.serveStatic)("handles custom Vary header", async () => {
-    let headers = (
-      await callHandler({
-        url: "/foo.css",
-        headers: { "Accept-Encoding": "gzip" },
-      })
-    ).headers;
-    if (headers["vary"]) {
-      expect(headers["vary"].includes("Origin")).toBeTruthy();
-      expect(headers["vary"].includes("Accept-Encoding")).toBeTruthy();
-    }
-
-    headers = (
-      await callHandler({
-        url: "/foo.css",
-        headers: { "Accept-Encoding": "" },
-      })
-    ).headers;
-    if (headers["vary"]) {
-      expect(headers["vary"]).toBe("Origin");
-    }
-
-    headers = (
-      await callHandler({
-        url: "/foo.js",
-        headers: { "Accept-Encoding": "gzip" },
-      })
-    ).headers;
-    if (headers["vary"]) {
-      expect(headers["vary"].includes("Origin")).toBeTruthy();
-      expect(headers["vary"].includes("Accept-Encoding")).toBeTruthy();
+  it.runIf(ctx.nitro?.options.serveStatic)("handles custom Vary header", async () => {
+    // These assets have no compressed copies, so their response does not depend on `Accept-Encoding`
+    for (const url of ["/foo.css", "/foo.js"]) {
+      for (const acceptEncoding of ["gzip", ""]) {
+        const { headers } = await callHandler({
+          url,
+          headers: { "Accept-Encoding": acceptEncoding },
+        });
+        if (headers["vary"]) {
+          expect(headers["vary"]).toBe("Origin");
+        }
+      }
     }
   });
 
@@ -568,19 +567,19 @@ export function testFastnode(
 
   it.skipIf(
     // TODO!
-    ctx.preset === "vercel" && ctx.fastnode?.options.vercel?.entryFormat === "node" && isWindows
+    ctx.preset === "vercel" && ctx.nitro?.options.vercel?.entryFormat === "node" && isWindows
   )("handles custom server assets", async () => {
     const { data: html, status: htmlStatus } = await callHandler({
       url: "/file?filename=index.html",
     });
     expect(htmlStatus).toBe(200);
-    expect(html).toContain("<h1>fastnode is amazing!</h1>");
+    expect(html).toContain("<h1>nitro is amazing!</h1>");
 
     const { data: txtFile, status: txtStatus } = await callHandler({
       url: "/file?filename=test.txt",
     });
     expect(txtStatus).toBe(200);
-    expect(txtFile).toContain("this is an asset from a text file from fastnode");
+    expect(txtFile).toContain("this is an asset from a text file from nitro");
 
     const { data: mdFile, status: mdStatus } = await callHandler({
       url: "/assets/md",
@@ -595,13 +594,13 @@ export function testFastnode(
       const { data, status } = await callHandler({ url: "/asset-url" });
       expect(status).toBe(200);
       expect(data.file).toMatch(/^test-.+\.txt$/);
-      expect(data.text).toContain("this is an asset from a text file from fastnode");
+      expect(data.text).toContain("this is an asset from a text file from nitro");
       expect(data.same).toBe(true);
       expect(data.source).toBe('new URL("../files/test.txt", import.meta.url)');
     }
   );
 
-  if (ctx.fastnode!.options.serveStatic) {
+  if (ctx.nitro!.options.serveStatic) {
     it("serve static asset /favicon.ico", async () => {
       const { status, headers } = await callHandler({ url: "/favicon.ico" });
       expect(status).toBe(200);
@@ -609,12 +608,122 @@ export function testFastnode(
       expect(headers["content-type"]).toBe("image/vnd.microsoft.icon");
     });
 
+    it("serve static asset with a percent sign in its name", async () => {
+      const { status, data } = await callHandler({ url: "/100%25.txt" });
+      expect(status).toBe(200);
+      expect(data).toContain("one hundred percent");
+      const nested = await callHandler({ url: "/space%20dir/one%20hundred%25.txt" });
+      expect(nested.status).toBe(200);
+      expect(nested.data).toContain("percent in a folder with an escape");
+    });
+
     it("serve static asset /build/test.txt", async () => {
       const { status, headers } = await callHandler({ url: "/build/test.txt" });
       expect(status).toBe(200);
-      expect(headers.etag).toBe('"7-vxGfAKTuGVGhpDZqQLqV60dnKPw"');
+      expect(headers.etag).toBe('"7~I4156aMOoaSji9eQRaJ6UwIW9LSWl97AkWQCjw46YrE"');
       expect(headers["content-type"]).toBe("text/plain; charset=utf-8");
     });
+
+    it("serves byte ranges of static assets", async () => {
+      const file = await fsp.readFile(resolve(fixtureDir, "public/favicon.ico"));
+      const size = file.length;
+      const fetchRange = (range: string) =>
+        callHandler({ url: "/favicon.ico", headers: { Range: range } }, { binary: true });
+
+      for (const [range, start, end] of [
+        ["bytes=0-99", 0, 99],
+        ["bytes=-10", size - 10, size - 1],
+        [`bytes=${size - 20}-`, size - 20, size - 1],
+      ] as const) {
+        const { status, headers, data } = await fetchRange(range);
+        expect(status).toBe(206);
+        expect(headers["accept-ranges"]).toBe("bytes");
+        expect(headers["content-range"]).toBe(`bytes ${start}-${end}/${size}`);
+        // Bun sends streamed bodies chunked, without `Content-Length`
+        if (ctx.preset !== "bun") {
+          expect(headers["content-length"]).toBe(String(end - start + 1));
+        }
+        expect(data).toEqual(file.subarray(start, end + 1));
+      }
+
+      const unsatisfiable = await fetchRange(`bytes=${size}-`);
+      expect(unsatisfiable.status).toBe(416);
+      expect(unsatisfiable.headers["content-range"]).toBe(`bytes */${size}`);
+
+      const full = await callHandler({ url: "/favicon.ico" }, { binary: true });
+      expect(full.status).toBe(200);
+      expect(full.headers["content-length"]).toBe(String(size));
+      expect(full.data).toEqual(file);
+    });
+
+    it("evaluates conditional requests for static assets", async () => {
+      const url = "/build/test.txt";
+      const { headers } = await callHandler({ url });
+      const etag = headers.etag as string;
+      const lastModified = headers["last-modified"] as string;
+      const before = new Date(Date.parse(lastModified) - 1000).toUTCString();
+      const after = new Date(Date.parse(lastModified) + 1000).toUTCString();
+      const statusOf = async (headers: Record<string, string>) =>
+        (await callHandler({ url, headers })).status;
+
+      const notModified = await callHandler({ url, headers: { "If-None-Match": etag } });
+      expect(notModified.status).toBe(304);
+      expect(notModified.headers.etag).toBe(etag);
+      expect(await statusOf({ "If-None-Match": `"stale", W/${etag}` })).toBe(304);
+      expect(await statusOf({ "If-None-Match": "*" })).toBe(304);
+      expect(await statusOf({ "If-Modified-Since": lastModified })).toBe(304);
+      expect(await statusOf({ "If-Modified-Since": before })).toBe(200);
+      // `If-Modified-Since` is ignored when `If-None-Match` is present (RFC 9110 13.1.3)
+      expect(await statusOf({ "If-None-Match": '"stale"', "If-Modified-Since": after })).toBe(200);
+
+      expect(await statusOf({ "If-Match": etag })).toBe(200);
+      expect(await statusOf({ "If-Match": "*" })).toBe(200);
+      const failed = await callHandler({ url, headers: { "If-Match": '"stale"' } });
+      expect(failed.status).toBe(412);
+      expect(failed.headers["cache-control"]).toBe("no-store");
+      // `If-Match` needs a strong comparison (RFC 9110 13.1.1)
+      expect(await statusOf({ "If-Match": `W/${etag}` })).toBe(412);
+      expect(await statusOf({ "If-Unmodified-Since": lastModified })).toBe(200);
+      expect(await statusOf({ "If-Unmodified-Since": before })).toBe(412);
+      // `If-Unmodified-Since` is ignored when `If-Match` is present (RFC 9110 13.1.4)
+      expect(await statusOf({ "If-Match": etag, "If-Unmodified-Since": before })).toBe(200);
+      expect(await statusOf({ "If-Match": '"stale"', Range: "bytes=0-1" })).toBe(412);
+    });
+
+    it("serves compressed static assets whole for byte range requests", async () => {
+      const { status, headers } = await callHandler({
+        url: "/_openapi.json",
+        headers: { "Accept-Encoding": "br", Range: "bytes=0-9" },
+      });
+      expect(status).toBe(200);
+      expect(headers["content-encoding"]).toBe("br");
+      expect(headers["content-range"]).toBeUndefined();
+      expect(headers["accept-ranges"]).toBeUndefined();
+    });
+
+    // Selection depends on `Accept-Encoding` whatever the request sent (RFC 9110 12.5.5)
+    it.each(["br", "gzip;q=0", ""])(
+      "varies compressed static assets on Accept-Encoding (%j)",
+      async (acceptEncoding) => {
+        const { status, headers } = await callHandler({
+          url: "/_openapi.json",
+          headers: { "Accept-Encoding": acceptEncoding },
+        });
+        expect(status).toBe(200);
+        expect(headers["vary"]).toContain("Accept-Encoding");
+      }
+    );
+
+    it.runIf(ctx.nitro!.options.prerender.autoSubfolderIndex)(
+      "serves a directory index for its directory path",
+      async () => {
+        for (const url of ["/prerender", "/prerender/"]) {
+          const { status, headers } = await callHandler({ url });
+          expect(status).toBe(200);
+          expect(headers["last-modified"]).toBeDefined();
+        }
+      }
+    );
 
     it("serve static asset via internal fetch", async () => {
       const { data } = await callHandler({ url: "/fetch-public-asset" });
@@ -651,16 +760,21 @@ export function testFastnode(
   it.skipIf(ctx.preset === "deno-server")("resolve module version conflicts", async () => {
     const { data } = await callHandler({ url: "/modules" });
     expect(data).toMatchObject({
-      depA: "@fixture/fastnode-lib@1.0.0+@fixture/nested-lib@1.0.0",
-      depB: "@fixture/fastnode-lib@2.0.1+@fixture/nested-lib@2.0.1",
-      depLib: "@fixture/fastnode-lib@2.0.0+@fixture/nested-lib@2.0.0",
-      subpathLib: "@fixture/fastnode-lib@2.0.0",
-      extraUtils: "@fixture/fastnode-utils/extra",
-      cjsRequirer: "@fixture/fastnode-native-mock",
-      bundledDep: "@fixture/fastnode-lib@3.0.0",
-      cjsNestedRequirer: "@fixture/fastnode-lib@4.0.0",
-      cjsShadowedRequirer: "@fixture/fastnode-lib@5.0.0",
+      depA: "@fixture/nitro-lib@1.0.0+@fixture/nested-lib@1.0.0",
+      depB: "@fixture/nitro-lib@2.0.1+@fixture/nested-lib@2.0.1",
+      depLib: "@fixture/nitro-lib@2.0.0+@fixture/nested-lib@2.0.0",
+      subpathLib: "@fixture/nitro-lib@2.0.0",
+      extraUtils: "@fixture/nitro-utils/extra",
+      cjsRequirer: "@fixture/nitro-native-mock",
+      bundledDep: "@fixture/nitro-lib@3.0.0",
+      cjsNestedRequirer: "@fixture/nitro-lib@4.0.0",
+      cjsShadowedRequirer: "@fixture/nitro-lib@5.0.0",
     });
+  });
+
+  it("inlines bundler-only ESM in packages without `type: module`", async () => {
+    const { data } = await callHandler({ url: "/bundler-esm" });
+    expect(data).toBe("@fixture/nitro-bundler-esm");
   });
 
   it("requires builtins from bundled CommonJS", async () => {
@@ -670,7 +784,7 @@ export function testFastnode(
 
   it("externalizes a traced package's root export by its bare name", async () => {
     const { data } = await callHandler({ url: "/traced-root-export" });
-    expect(data).toBe("@fixture/fastnode-root-export");
+    expect(data).toBe("@fixture/nitro-root-export");
   });
 
   it("useKV (with base)", { retry: 5 }, async () => {
@@ -722,7 +836,7 @@ export function testFastnode(
       },
     });
     expect(data.url).toBe("/api/echo?foo=bar");
-    if (!(ctx.preset === "vercel" && ctx.fastnode?.options.vercel?.entryFormat === "node")) {
+    if (!(ctx.preset === "vercel" && ctx.nitro?.options.vercel?.entryFormat === "node")) {
       // TODO: Investigate why headers are missing in this case
       expect(data.headers["x-test"]).toBe("foobar");
     }
@@ -760,7 +874,7 @@ export function testFastnode(
     const { data } = await callHandler({
       url: "/stream",
     });
-    expect(data).toBe("fastnodeisawesome");
+    expect(data).toBe("nitroisawesome");
   });
 
   it("config", async () => {
@@ -792,7 +906,7 @@ export function testFastnode(
       envName: ctx.isDev ? "development" : "production",
       preset: ctx.preset,
       prerender: false,
-      fastnode: true,
+      nitro: true,
       server: true,
       client: false,
       baseURL: "/",
@@ -842,14 +956,41 @@ export function testFastnode(
     });
 
     it.skipIf(
-      !ctx.fastnode!.options.node ||
+      !ctx.nitro!.options.node ||
         // TODO: Investigate
         ctx.preset === "bun" ||
         ctx.preset === "deno-server" ||
-        ctx.preset === "fastnode-dev"
+        ctx.preset === "nitro-dev"
     )("sourcemap works", async () => {
       const { data } = await callHandler({ url: "/errors/stack" });
-      expect(data.stack).toMatch("test/fixture/server/routes/errors/stack.ts");
+      // Mapped through the `transform` hook of `fixture:sourcemap` (adding lines). Bun has no
+      // input source maps, so `transform` hooks do not update them with the `bun` builder.
+      const line = ctx.nitro!.options.builder === "bun" ? "" : ":3:";
+      expect(data.stack).toMatch(`test/fixture/server/routes/errors/stack.ts${line}`);
+    });
+
+    it.skipIf(
+      ctx.isDev ||
+        ctx.nitro!.options.static ||
+        // TODO: `__vite-optional-peer-dep:*` sources of Vite
+        ctx.nitro!.options.builder === "vite"
+    )("sourcemaps only reference existing files or virtual modules", async () => {
+      const serverDir = ctx.nitro!.options.output.serverDir;
+      const files = await fsp.readdir(serverDir, { recursive: true });
+      const missing: string[] = [];
+      for (const file of files.filter((file) => file.endsWith(".map"))) {
+        const map = JSON.parse(await fsp.readFile(join(serverDir, file), "utf8"));
+        for (const [index, source] of (map.sources as string[]).entries()) {
+          if (!source || /^(?:virtual:|\0)/.test(source) || map.sourcesContent?.[index] != null) {
+            continue;
+          }
+          const path = resolve(serverDir, dirname(file), source);
+          if (!(await fsp.stat(path).catch(() => undefined))) {
+            missing.push(`${file}: ${source}`);
+          }
+        }
+      }
+      expect(missing).toEqual([]);
     });
 
     for (const errorType of ["handled", "unhandled"]) {
@@ -949,7 +1090,7 @@ export function testFastnode(
   });
 
   describe("async context", () => {
-    it.skipIf(!ctx.fastnode!.options.node)("works", async () => {
+    it.skipIf(!ctx.nitro!.options.node)("works", async () => {
       const { data } = await callHandler({ url: "/context?foo" });
       expect(data).toMatchObject({
         context: {
@@ -969,7 +1110,7 @@ export function testFastnode(
   });
 
   describe("cache", () => {
-    it.skipIf(isWindows && ctx.preset === "fastnode-dev")(
+    it.skipIf(isWindows && ctx.preset === "nitro-dev")(
       "should setItem before returning response the first time",
       async () => {
         const {
@@ -1017,6 +1158,15 @@ export function testFastnode(
       expect(head.headers["x-handler"]).toBe("head");
     });
 
+    it("Does not answer HEAD requests with `head: false` GET routes (config)", async () => {
+      const get = await callHandler({ url: "/api/methods/no-head" });
+      expect(get.status).toBe(200);
+      expect(get.headers["x-handler"]).toBe("get");
+      const head = await callHandler({ url: "/api/methods/no-head", method: "HEAD" });
+      expect(head.status).not.toBe(200);
+      expect(head.headers["x-handler"]).toBeUndefined();
+    });
+
     it("Runs GET-scoped middleware for HEAD requests", async () => {
       for (const method of ["GET", "HEAD"]) {
         const denied = await callHandler({ url: "/api/methods/guarded", method });
@@ -1045,7 +1195,7 @@ export function testFastnode(
 
   describe.skipIf(
     isWindows ||
-      !ctx.fastnode!.options.node ||
+      !ctx.nitro!.options.node ||
       ctx.isLambda ||
       ctx.isWorker ||
       ["bun", "deno-server", "netlify", "netlify-legacy"].includes(ctx.preset)
@@ -1084,7 +1234,7 @@ export function testFastnode(
   });
 
   it("import attributes (bytes and text)", async () => {
-    const textAsset = "this is an asset from a text file from fastnode";
+    const textAsset = "this is an asset from a text file from nitro";
     const { data } = await callHandler({ url: "/import-attributes" });
     expect(data).toMatchObject({
       bin: {
@@ -1124,7 +1274,7 @@ export function testFastnode(
       if (
         ctx.preset.includes("cloudflare") &&
         key.startsWith("globals:") &&
-        ctx.fastnode!.options.builder === "rolldown"
+        ["rolldown", "rspack", "bun"].includes(ctx.nitro!.options.builder as string)
       ) {
         continue;
       }

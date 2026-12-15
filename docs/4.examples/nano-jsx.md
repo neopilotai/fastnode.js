@@ -6,14 +6,14 @@ icon: i-lucide-brackets
 
 # Nano JSX
 
-> Server-side JSX rendering in Fastnode with nano-jsx.
+> Server-side JSX rendering in Nitro with nano-jsx.
 
 <!-- automd:ui-code-tree src="../../examples/nano-jsx" default="server.tsx" ignore="README.md,GUIDE.md" expandAll -->
 
 ::code-tree{defaultValue="server.tsx" expandAll}
 
-```ts [fastnode.config.ts]
-import { defineConfig } from "fastnode";
+```ts [nitro.config.ts]
+import { defineConfig } from "nitro";
 
 export default defineConfig({});
 ```
@@ -22,29 +22,29 @@ export default defineConfig({});
 {
   "type": "module",
   "scripts": {
-    "dev": "fastnode dev",
-    "build": "fastnode build"
+    "dev": "nitro dev",
+    "build": "nitro build"
   },
   "devDependencies": {
-    "fastnode": "latest",
     "nano-jsx": "^0.2.1",
+    "nitro": "latest",
     "rolldown": "latest"
   }
 }
 ```
 
 ```tsx [server.tsx]
-import { defineHandler, html } from "fastnode";
+import { defineHandler, html } from "nitro";
 import { renderSSR } from "nano-jsx";
 
 export default defineHandler(() => {
-  return html(renderSSR(() => <h1>Fastnode + nano-jsx works!</h1>));
+  return html(renderSSR(() => <h1>Nitro + nano-jsx works!</h1>));
 });
 ```
 
 ```json [tsconfig.json]
 {
-  "extends": "fastnode/tsconfig",
+  "extends": "nitro/tsconfig",
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "nano-jsx/esm"
@@ -54,9 +54,9 @@ export default defineHandler(() => {
 
 ```ts [vite.config.ts]
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
-export default defineConfig({ plugins: [fastnode()] });
+export default defineConfig({ plugins: [nitro()] });
 ```
 
 ::
@@ -68,15 +68,15 @@ export default defineConfig({ plugins: [fastnode()] });
 ## Server Entry
 
 ```tsx [server.tsx]
-import { defineHandler, html } from "fastnode";
+import { defineHandler, html } from "nitro";
 import { renderSSR } from "nano-jsx";
 
 export default defineHandler(() => {
-  return html(renderSSR(() => <h1>Fastnode + nano-jsx works!</h1>));
+  return html(renderSSR(() => <h1>Nitro + nano-jsx works!</h1>));
 });
 ```
 
-Fastnode auto-detects `server.tsx` and uses it as the server entry. Use `renderSSR` from nano-jsx to convert JSX into an HTML string. The `html` helper from H3 sets the correct content type header.
+Nitro auto-detects `server.tsx` and uses it as the server entry. Use `renderSSR` from nano-jsx to convert JSX into an HTML string. The `html` helper from H3 sets the correct content type header.
 
 <!-- /automd -->
 

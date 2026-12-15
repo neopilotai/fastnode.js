@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("#fastnode/meta", () => ({
+vi.mock("#nitro/meta", () => ({
   version: "0.0.0-test",
   runtimeDir: "/tmp",
   presetsDir: "/tmp",
@@ -15,12 +15,12 @@ const originalNodeEnv = process.env.NODE_ENV;
 const tempDirs: string[] = [];
 
 async function createFixtureConfig() {
-  const rootDir = await mkdtemp(join(tmpdir(), "fastnode-config-env-"));
+  const rootDir = await mkdtemp(join(tmpdir(), "nitro-config-env-"));
   tempDirs.push(rootDir);
 
   await writeFile(
-    join(rootDir, "fastnode.config.ts"),
-    `export default defineFastnodeConfig({
+    join(rootDir, "nitro.config.ts"),
+    `export default defineNitroConfig({
   preset: 'node-server',
   routeRules: {
     '/base': { headers: { 'x-env': 'base' } }

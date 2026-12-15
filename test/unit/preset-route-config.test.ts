@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import type { Fastnode, FastnodeOptions } from "fastnode/types";
+import type { Nitro, NitroOptions } from "nitro/types";
 
 import { writeHeaders, writeRedirects } from "../../src/presets/netlify/utils.ts";
 import {
@@ -20,11 +20,11 @@ afterAll(async () => {
   await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-async function createFastnode(options: Partial<FastnodeOptions>) {
-  const dir = await mkdtemp(join(tmpdir(), "fastnode-preset-route-config-"));
+async function createNitro(options: Partial<NitroOptions>) {
+  const dir = await mkdtemp(join(tmpdir(), "nitro-preset-route-config-"));
   dirs.push(dir);
   await mkdir(join(dir, "public"));
-  const fastnode = {
+  const nitro = {
     _prerenderedRoutes: [],
     scannedHandlers: [],
     routing: { sync: () => {}, routes: { routes: [] } },
@@ -43,8 +43,8 @@ async function createFastnode(options: Partial<FastnodeOptions>) {
       },
       ...options,
     },
-  } as unknown as Fastnode;
-  return { dir, fastnode };
+  } as unknown as Nitro;
+  return { dir, nitro };
 }
 
 // `_redirects` rules are matched in order, first match wins
@@ -56,35 +56,35 @@ const redirectSources = (contents: string) =>
 
 describe("netlify _redirects and _headers", () => {
   it("lists more specific redirects first", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/a/b": { redirect: { to: "/b", status: 302 } },
         "/a/:id": { redirect: { to: "/id", status: 302 } },
         "/a/**": { redirect: { to: "/all", status: 302 } },
       },
     });
-    await writeRedirects(fastnode);
+    await writeRedirects(nitro);
     const redirects = await readFile(join(dir, "public/_redirects"), "utf8");
     expect(redirectSources(redirects)).toEqual(["/a/b", "/a/:id", "/a/*"]);
   });
 
   it("converts named catch-all params to a splat", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/old/**:path": { redirect: { to: "/new/**", status: 302 } },
         "/hdr/**:path": { headers: { "x-hdr": "1" } },
       },
     });
-    await writeRedirects(fastnode);
-    await writeHeaders(fastnode);
+    await writeRedirects(nitro);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
-      "/old/*\t/new/:splat\t302\n"
+      "/old/*\t/new/:splat\t302!\n"
     );
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe("/hdr/*\n  x-hdr: 1\n");
   });
 
   it("prefixes sources with the baseURL and writes to the publish root", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/base/",
       static: true,
       routeRules: {
@@ -93,41 +93,41 @@ describe("netlify _redirects and _headers", () => {
       },
     });
     // Netlify presets output public assets to `dist/{{ baseURL }}`
-    fastnode.options.output.publicDir = join(dir, "public/base") + "/";
-    await mkdir(fastnode.options.output.publicDir);
-    await writeFile(join(fastnode.options.output.publicDir, "404.html"), "");
-    await writeRedirects(fastnode);
-    await writeHeaders(fastnode);
+    nitro.options.output.publicDir = join(dir, "public/base") + "/";
+    await mkdir(nitro.options.output.publicDir);
+    await writeFile(join(nitro.options.output.publicDir, "404.html"), "");
+    await writeRedirects(nitro);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
-      "/base/old/*\t/new/:splat\t301\n/base/* /base/404.html 404"
+      "/base/old/*\t/new/:splat\t301!\n/base/* /base/404.html 404"
     );
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe("/base/hdr/*\n  x-hdr: 1\n");
 
     // Rebuilding does not merge the previous output again
-    await writeRedirects(fastnode);
-    await writeHeaders(fastnode);
+    await writeRedirects(nitro);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
-      "/base/old/*\t/new/:splat\t301\n/base/* /base/404.html 404"
+      "/base/old/*\t/new/:splat\t301!\n/base/* /base/404.html 404"
     );
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe("/base/hdr/*\n  x-hdr: 1\n");
   });
 
   it("moves user files from the baseURL dir to the publish root", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/base/",
       routeRules: {
         "/old/**": { redirect: { to: "/new/**", status: 301 } },
         "/hdr/**": { headers: { "x-hdr": "1" } },
       },
     });
-    fastnode.options.output.publicDir = join(dir, "public/base") + "/";
-    await mkdir(fastnode.options.output.publicDir);
-    await writeFile(join(fastnode.options.output.publicDir, "_redirects"), "/user /other 302");
-    await writeFile(join(fastnode.options.output.publicDir, "_headers"), "/user\n  x-user: 1");
-    await writeRedirects(fastnode);
-    await writeHeaders(fastnode);
+    nitro.options.output.publicDir = join(dir, "public/base") + "/";
+    await mkdir(nitro.options.output.publicDir);
+    await writeFile(join(nitro.options.output.publicDir, "_redirects"), "/user /other 302");
+    await writeFile(join(nitro.options.output.publicDir, "_headers"), "/user\n  x-user: 1");
+    await writeRedirects(nitro);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
-      "/user /other 302\n/base/old/*\t/new/:splat\t301\n"
+      "/user /other 302\n/base/old/*\t/new/:splat\t301!\n"
     );
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe(
       "/user\n  x-user: 1\n/base/hdr/*\n  x-hdr: 1\n"
@@ -137,73 +137,72 @@ describe("netlify _redirects and _headers", () => {
   });
 
   it("keeps a user fallback under the baseURL", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/base/",
       routeRules: { "/old/**": { redirect: { to: "/new/**", status: 301 } } },
     });
-    fastnode.options.output.publicDir = join(dir, "public/base") + "/";
-    await mkdir(fastnode.options.output.publicDir);
+    nitro.options.output.publicDir = join(dir, "public/base") + "/";
+    await mkdir(nitro.options.output.publicDir);
     await writeFile(
-      join(fastnode.options.output.publicDir, "_redirects"),
+      join(nitro.options.output.publicDir, "_redirects"),
       "/base/* /base/index.html 200"
     );
-    await writeRedirects(fastnode);
+    await writeRedirects(nitro);
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
       "/base/* /base/index.html 200"
     );
   });
 
   it("writes to a custom publicDir that does not end with the baseURL", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/app/",
       routeRules: { "/old/**": { redirect: { to: "/new/**", status: 301 } } },
     });
-    await writeRedirects(fastnode);
+    await writeRedirects(nitro);
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
-      "/app/old/*\t/new/:splat\t301\n"
+      "/app/old/*\t/new/:splat\t301!\n"
     );
     expect(existsSync(join(dir, "_redirects"))).toBe(false);
   });
 
   it("skips rules without headers", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/**": { cors: {}, headers: {} },
         "/hdr/**": { headers: { "x-hdr": "1" } },
       },
     });
-    await writeHeaders(fastnode);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe("/hdr/*\n  x-hdr: 1\n");
   });
 
   it("adds the CORS headers of public asset dirs", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/app/",
       routeRules: { "/**": { cors: {} } },
       publicAssets: [{ dir: "public", baseURL: "/build" }],
     });
-    await writeHeaders(fastnode);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe(
       "/app/build/*\n  access-control-allow-origin: *\n  access-control-expose-headers: *\n"
     );
   });
 
   it("keeps CORS headers of the user `_headers` for public asset dirs", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: { "/**": { cors: {} } },
       publicAssets: [{ dir: "public", baseURL: "/build" }],
     });
-    const userHeaders =
-      "/build/*\n  access-control-allow-origin: https://fastnode.khulnasoft.com\n";
+    const userHeaders = "/build/*\n  access-control-allow-origin: https://nitro.build\n";
     await writeFile(join(dir, "public/_headers"), userHeaders);
-    await writeHeaders(fastnode);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe(
       userHeaders + "\n/build/*\n  access-control-expose-headers: *\n"
     );
   });
 
   it("skips method-scoped rules with a warning", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "GET /old/**": { redirect: { to: "/new/**", status: 302 } },
         "/plain/**": { redirect: { to: "/other/**", status: 302 } },
@@ -211,23 +210,23 @@ describe("netlify _redirects and _headers", () => {
         "/hdr/**": { headers: { "x-hdr": "1" } },
       },
     });
-    await writeRedirects(fastnode);
-    await writeHeaders(fastnode);
+    await writeRedirects(nitro);
+    await writeHeaders(nitro);
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
-      "/plain/*\t/other/:splat\t302\n"
+      "/plain/*\t/other/:splat\t302!\n"
     );
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe("/hdr/*\n  x-hdr: 1\n");
-    expect(fastnode.logger.warn).toHaveBeenCalledTimes(2);
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(2);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`GET \/old\/\*\*`.*`_redirects`/)
     );
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`GET \/hdr\/\*\*`.*`_headers`/)
     );
   });
 
   it("skips redirects that would shadow a skipped method-scoped redirect", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/old/**": { redirect: { to: "/a/**", status: 302 } },
         "GET /old/**": { redirect: { to: "/b/**", status: 302 } },
@@ -237,19 +236,19 @@ describe("netlify _redirects and _headers", () => {
         "/keep/**": { redirect: { to: "/k/**", status: 302 } },
       },
     });
-    await writeRedirects(fastnode);
+    await writeRedirects(nitro);
     const redirects = await readFile(join(dir, "public/_redirects"), "utf8");
     expect(redirectSources(redirects).sort()).toEqual(["/keep/*", "/old/specific"]);
-    expect(fastnode.logger.warn).toHaveBeenCalledTimes(4);
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(4);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`\/old\/\*\*`.*`GET \/old\/\*\*`/)
     );
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`\/s\/\*\*`.*`GET \/s\/a`/)
     );
   });
   it("skips route rules the splat syntax cannot express", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/ok/:id": { redirect: { to: "/id", status: 302 } },
         "/num/:id(\\d+)": { redirect: { to: "/num", status: 302 } },
@@ -259,104 +258,152 @@ describe("netlify _redirects and _headers", () => {
         "/a/**/b": { headers: { "x-ab": "1" } },
       },
     });
-    await writeRedirects(fastnode);
-    await writeHeaders(fastnode);
-    expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe("/ok/:id\t/id\t302\n");
+    await writeRedirects(nitro);
+    await writeHeaders(nitro);
+    expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe("/ok/:id\t/id\t302!\n");
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe(
       "/files/*.png\n  x-png: 1\n/ok/*\n  x-ok: 1\n"
     );
-    expect(fastnode.logger.warn).toHaveBeenCalledTimes(3);
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(3);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`\/a\/\*\*\/b`.*`_headers`/)
     );
   });
 
   it("skips redirects that would shadow an unexpressible redirect", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/num/:id(\\d+)": { redirect: { to: "/n", status: 302 } },
         "/num/**": { redirect: { to: "/all", status: 302 } },
         "/keep/**": { redirect: { to: "/k", status: 302 } },
       },
     });
-    await writeRedirects(fastnode);
-    expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe("/keep/*\t/k\t302\n");
-    expect(fastnode.logger.warn).toHaveBeenCalledTimes(2);
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    await writeRedirects(nitro);
+    expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe("/keep/*\t/k\t302!\n");
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(2);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`\/num\/\*\*`.*`\/num\/:id\(\\d\+\)`/)
+    );
+  });
+
+  // https://github.com/nitrojs/nitro/issues/1415
+  it("forces redirects so that they apply where a file exists", async () => {
+    const { dir, nitro } = await createNitro({
+      static: true,
+      routeRules: {
+        "/old/**": { redirect: { to: "/new/**", status: 307 } },
+        "/moved": { redirect: { to: "https://nitro.build", status: 301 } },
+      },
+    });
+    await writeFile(join(dir, "public/404.html"), "");
+    await writeRedirects(nitro);
+    expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
+      "/moved\thttps://nitro.build\t301!\n/old/*\t/new/:splat\t302!\n/* /404.html 404"
+    );
+  });
+
+  it("does not force redirects that a more specific rule opts out of", async () => {
+    const { dir, nitro } = await createNitro({
+      routeRules: {
+        "/old/**": { redirect: { to: "/new/**", status: 302 } },
+        "/old/keep": { redirect: false },
+        "/old/keep/sub": { redirect: { to: "/sub", status: 302 } },
+        "/other/**": { redirect: { to: "/o/**", status: 302 } },
+      },
+    });
+    await writeRedirects(nitro);
+    expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
+      "/other/*\t/o/:splat\t302!\n/old/keep/sub\t/sub\t302!\n/old/*\t/new/:splat\t302\n"
+    );
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(1);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
+      expect.stringMatching(/`\/old\/\*\*`.*`\/old\/keep`/)
+    );
+  });
+
+  it("does not force redirects to the same path with or without a trailing slash", async () => {
+    const { dir, nitro } = await createNitro({
+      routeRules: {
+        "/docs": { redirect: { to: "/docs/", status: 301 } },
+        "/guide/": { redirect: { to: "/guide", status: 301 } },
+      },
+    });
+    await writeRedirects(nitro);
+    expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe(
+      "/guide/\t/guide\t301\n/docs\t/docs/\t301\n"
     );
   });
 });
 
 describe("cloudflare pages _redirects and _headers", () => {
   it("lists more specific redirects first", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/a/b": { redirect: { to: "/b", status: 302 } },
         "/a/:id": { redirect: { to: "/id", status: 302 } },
         "/a/**": { redirect: { to: "/all", status: 302 } },
       },
     });
-    await writeCFPagesRedirects(fastnode);
+    await writeCFPagesRedirects(nitro);
     const redirects = await readFile(join(dir, "_redirects"), "utf8");
     expect(redirectSources(redirects)).toEqual(["/a/b", "/a/:id", "/a/*"]);
   });
 
   it("interpolates the splat into redirect targets", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/base/",
       routeRules: {
         "/old/**:path": { redirect: { to: "/new/**", status: 301 } },
-        "/ext/**": { redirect: { to: "https://fastnode.khulnasoft.com/**", status: 302 } },
-        "/cdn/**": { redirect: { to: "//cdn.fastnode.khulnasoft.com/**", status: 302 } },
+        "/ext/**": { redirect: { to: "https://nitro.build/**", status: 302 } },
+        "/cdn/**": { redirect: { to: "//cdn.nitro.build/**", status: 302 } },
         "/hdr/**:path": { headers: { "x-hdr": "1" } },
       },
     });
-    await writeCFPagesRedirects(fastnode);
-    await writeCFHeaders(fastnode, "output");
+    await writeCFPagesRedirects(nitro);
+    await writeCFHeaders(nitro, "output");
     expect(await readFile(join(dir, "_redirects"), "utf8")).toBe(
-      "/base/cdn/*\t//cdn.fastnode.khulnasoft.com/:splat\t302\n/base/ext/*\thttps://fastnode.khulnasoft.com/:splat\t302\n/base/old/*\t/new/:splat\t301\n"
+      "/base/cdn/*\t//cdn.nitro.build/:splat\t302\n/base/ext/*\thttps://nitro.build/:splat\t302\n/base/old/*\t/new/:splat\t301\n"
     );
     expect(await readFile(join(dir, "_headers"), "utf8")).toBe("/base/hdr/*\n  x-hdr: 1");
   });
 
   it("skips rules without headers", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/**": { cors: {}, headers: {} },
         "/hdr/**": { headers: { "x-hdr": "1" } },
       },
     });
-    await writeCFHeaders(fastnode, "output");
+    await writeCFHeaders(nitro, "output");
     expect(await readFile(join(dir, "_headers"), "utf8")).toBe("/hdr/*\n  x-hdr: 1");
   });
 
   it("adds the CORS headers of public asset dirs", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: { "/**": { cors: {} }, "/hdr/**": { headers: { "x-hdr": "1" } } },
       publicAssets: [{ dir: "public", baseURL: "/build" }],
     });
-    await writeCFHeaders(fastnode, "output");
+    await writeCFHeaders(nitro, "output");
     expect(await readFile(join(dir, "_headers"), "utf8")).toBe(
       "/hdr/*\n  x-hdr: 1\n/build/*\n  access-control-allow-origin: *\n  access-control-expose-headers: *"
     );
   });
 
   it("keeps CORS headers of the user `_headers` for public asset dirs", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: { "/**": { cors: {} } },
       publicAssets: [{ dir: "public", baseURL: "/build" }],
     });
-    const userHeaders = "/build/*\n  access-control-allow-origin: https://fastnode.khulnasoft.com";
+    const userHeaders = "/build/*\n  access-control-allow-origin: https://nitro.build";
     await writeFile(join(dir, "_headers"), userHeaders);
-    await writeCFHeaders(fastnode, "output");
+    await writeCFHeaders(nitro, "output");
     expect(await readFile(join(dir, "_headers"), "utf8")).toBe(
       userHeaders + "\n/build/*\n  access-control-expose-headers: *"
     );
   });
 
   it("skips method-scoped rules with a warning", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "GET /old/**": { redirect: { to: "/new/**", status: 302 } },
         "/plain/**": { redirect: { to: "/other/**", status: 302 } },
@@ -364,21 +411,21 @@ describe("cloudflare pages _redirects and _headers", () => {
         "/hdr/**": { headers: { "x-hdr": "1" } },
       },
     });
-    await writeCFPagesRedirects(fastnode);
-    await writeCFHeaders(fastnode, "output");
+    await writeCFPagesRedirects(nitro);
+    await writeCFHeaders(nitro, "output");
     expect(await readFile(join(dir, "_redirects"), "utf8")).toBe("/plain/*\t/other/:splat\t302\n");
     expect(await readFile(join(dir, "_headers"), "utf8")).toBe("/hdr/*\n  x-hdr: 1");
-    expect(fastnode.logger.warn).toHaveBeenCalledTimes(2);
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(2);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`GET \/old\/\*\*`.*`_redirects`/)
     );
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`GET \/hdr\/\*\*`.*`_headers`/)
     );
   });
 
   it("skips redirects that would shadow a skipped method-scoped redirect", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/old/**": { redirect: { to: "/a/**", status: 302 } },
         "GET /old/**": { redirect: { to: "/b/**", status: 302 } },
@@ -388,19 +435,19 @@ describe("cloudflare pages _redirects and _headers", () => {
         "/keep/**": { redirect: { to: "/k/**", status: 302 } },
       },
     });
-    await writeCFPagesRedirects(fastnode);
+    await writeCFPagesRedirects(nitro);
     const redirects = await readFile(join(dir, "_redirects"), "utf8");
     expect(redirectSources(redirects).sort()).toEqual(["/keep/*", "/old/specific"]);
-    expect(fastnode.logger.warn).toHaveBeenCalledTimes(4);
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(4);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`\/old\/\*\*`.*`GET \/old\/\*\*`/)
     );
-    expect(fastnode.logger.warn).toHaveBeenCalledWith(
+    expect(nitro.logger.warn).toHaveBeenCalledWith(
       expect.stringMatching(/`\/s\/\*\*`.*`GET \/s\/a`/)
     );
   });
   it("skips route rules the splat syntax cannot express", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: {
         "/ok/:id": { redirect: { to: "/id", status: 302 } },
         "/num/:id(\\d+)": { redirect: { to: "/num", status: 302 } },
@@ -410,29 +457,76 @@ describe("cloudflare pages _redirects and _headers", () => {
         "/a/**/b": { headers: { "x-ab": "1" } },
       },
     });
-    await writeCFPagesRedirects(fastnode);
-    await writeCFHeaders(fastnode, "output");
+    await writeCFPagesRedirects(nitro);
+    await writeCFHeaders(nitro, "output");
     expect(await readFile(join(dir, "_redirects"), "utf8")).toBe("/ok/:id\t/id\t302\n");
     expect(await readFile(join(dir, "_headers"), "utf8")).toBe(
       "/a/:id/*.png\n  x-png: 1\n/ok/*\n  x-ok: 1"
     );
-    expect(fastnode.logger.warn).toHaveBeenCalledTimes(3);
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(3);
+  });
+
+  // `_redirects` also applies to static files, so the opted out ones are rewritten to themselves
+  const optOutRules = {
+    "/blog/**": { redirect: { to: "https://example.com/**", status: 302 } },
+    "/blog/feed.xml": { redirect: false },
+    "/blog/keep/**": { redirect: false },
+    "/other": { redirect: false },
+  } as Partial<NitroOptions>["routeRules"];
+
+  it("keeps `redirect: false` paths out of broader redirects", async () => {
+    const { dir, nitro } = await createNitro({ routeRules: optOutRules });
+    await writeCFPagesRedirects(nitro);
+    expect(await readFile(join(dir, "_redirects"), "utf8")).toBe(
+      "/blog/keep\t/blog/keep\t200\n/blog/keep/*\t/blog/keep/:splat\t200\n/blog/feed.xml\t/blog/feed.xml\t200\n/blog/*\thttps://example.com/:splat\t302\n"
+    );
+  });
+
+  it("writes the same opt-out rewrites, with the baseURL, in static builds", async () => {
+    const { dir, nitro } = await createNitro({
+      static: true,
+      baseURL: "/base/",
+      routeRules: optOutRules,
+    });
+    await writeCFPagesRedirects(nitro);
+    expect(await readFile(join(dir, "_redirects"), "utf8")).toBe(
+      "/base/blog/keep\t/base/blog/keep\t200\n/base/blog/keep/*\t/base/blog/keep/:splat\t200\n/base/blog/feed.xml\t/base/blog/feed.xml\t200\n/base/blog/*\thttps://example.com/:splat\t302\n"
+    );
+  });
+
+  it("skips opt-outs that `_redirects` cannot rewrite or that no written redirect covers", async () => {
+    const { dir, nitro } = await createNitro({
+      routeRules: {
+        "/blog/**": { redirect: { to: "/new/**", status: 302 } },
+        // A single-segment `*` would match any depth as a splat
+        "/blog/one/*": { redirect: false },
+        "/blog/:id(\\d+)": { redirect: false },
+        "GET /blog/get": { redirect: false },
+        // Method-scoped redirects are not written to `_redirects`
+        "GET /api/**": { redirect: { to: "/v2/**", status: 302 } },
+        "/api/keep": { redirect: false },
+      },
+    });
+    await writeCFPagesRedirects(nitro);
+    expect(await readFile(join(dir, "_redirects"), "utf8")).toBe("/blog/*\t/new/:splat\t302\n");
+    expect(nitro.logger.warn).toHaveBeenCalledTimes(1);
+    expect(nitro.logger.warn).toHaveBeenCalledWith(expect.stringMatching(/`GET \/api\/\*\*`/));
   });
 });
 
 describe("cloudflare workers _headers and _redirects", () => {
   it("writes `_headers` to the assets root and moves user files from the baseURL dir", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/base/",
       routeRules: { "/hdr/**": { headers: { "x-hdr": "1" } } },
     });
     // Resolved output paths end with a slash
-    fastnode.options.output.publicDir = join(dir, "public/base") + "/";
-    await mkdir(fastnode.options.output.publicDir);
-    await writeFile(join(fastnode.options.output.publicDir, "_headers"), "/user\n  x-user: 1");
-    await writeFile(join(fastnode.options.output.publicDir, "_redirects"), "/user /other 302");
-    await writeCFHeaders(fastnode, "assets");
-    await moveCFRedirects(fastnode);
+    nitro.options.output.publicDir = join(dir, "public/base") + "/";
+    await mkdir(nitro.options.output.publicDir);
+    await writeFile(join(nitro.options.output.publicDir, "_headers"), "/user\n  x-user: 1");
+    await writeFile(join(nitro.options.output.publicDir, "_redirects"), "/user /other 302");
+    await writeCFHeaders(nitro, "assets");
+    await moveCFRedirects(nitro);
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe(
       "/user\n  x-user: 1\n/base/hdr/*\n  x-hdr: 1"
     );
@@ -442,25 +536,25 @@ describe("cloudflare workers _headers and _redirects", () => {
   });
 
   it("keeps a user `_headers` with a fallback as is", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       baseURL: "/base/",
       routeRules: { "/hdr/**": { headers: { "x-hdr": "1" } } },
     });
-    fastnode.options.output.publicDir = join(dir, "public/base") + "/";
-    await mkdir(fastnode.options.output.publicDir);
-    await writeFile(join(fastnode.options.output.publicDir, "_headers"), "/* \n  x-all: 1");
-    await writeCFHeaders(fastnode, "assets");
+    nitro.options.output.publicDir = join(dir, "public/base") + "/";
+    await mkdir(nitro.options.output.publicDir);
+    await writeFile(join(nitro.options.output.publicDir, "_headers"), "/* \n  x-all: 1");
+    await writeCFHeaders(nitro, "assets");
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe("/* \n  x-all: 1");
     expect(existsSync(join(dir, "public/base/_headers"))).toBe(false);
   });
 
   it("writes to the public dir without a baseURL", async () => {
-    const { dir, fastnode } = await createFastnode({
+    const { dir, nitro } = await createNitro({
       routeRules: { "/hdr/**": { headers: { "x-hdr": "1" } } },
     });
     await writeFile(join(dir, "public/_redirects"), "/user /other 302");
-    await writeCFHeaders(fastnode, "assets");
-    await moveCFRedirects(fastnode);
+    await writeCFHeaders(nitro, "assets");
+    await moveCFRedirects(nitro);
     expect(await readFile(join(dir, "public/_headers"), "utf8")).toBe("/hdr/*\n  x-hdr: 1");
     expect(await readFile(join(dir, "public/_redirects"), "utf8")).toBe("/user /other 302");
   });
@@ -500,9 +594,9 @@ describe("edgeone config.json", () => {
     continue?: boolean;
   };
 
-  async function buildRoutes(options: Partial<FastnodeOptions>): Promise<Route[]> {
-    const { dir, fastnode } = await createFastnode(options);
-    await writeEdgeOneConfig(fastnode);
+  async function buildRoutes(options: Partial<NitroOptions>): Promise<Route[]> {
+    const { dir, nitro } = await createNitro(options);
+    await writeEdgeOneConfig(nitro);
     return JSON.parse(await readFile(join(dir, "server/config.json"), "utf8")).routes;
   }
 
@@ -559,7 +653,7 @@ describe("edgeone config.json", () => {
       routeRules: {
         "/r/**": { redirect: { to: "/all/**", status: 302 } },
         "/r/special": { redirect: { to: "/special", status: 301 } },
-        "/ext/**": { redirect: { to: "https://fastnode.khulnasoft.com/**", status: 302 } },
+        "/ext/**": { redirect: { to: "https://nitro.build/**", status: 302 } },
       },
     });
     expect(firstMatch(routes, "/r/special")?.headers?.Location).toBe("/special");
@@ -569,7 +663,7 @@ describe("edgeone config.json", () => {
     );
     const external = firstMatch(routes, "/ext/a")!;
     expect("/ext/a".replace(new RegExp(external.src!), external.headers!.Location)).toBe(
-      "https://fastnode.khulnasoft.com/a"
+      "https://nitro.build/a"
     );
   });
 
@@ -579,8 +673,8 @@ describe("edgeone config.json", () => {
       routeRules: {
         "/r/**": { redirect: { to: "/all/**", status: 302 } },
         "/r/special": { redirect: { to: "/special", status: 301 } },
-        "/ext/**": { redirect: { to: "https://fastnode.khulnasoft.com/**", status: 302 } },
-        "/cdn/**": { redirect: { to: "//cdn.fastnode.khulnasoft.com/**", status: 302 } },
+        "/ext/**": { redirect: { to: "https://nitro.build/**", status: 302 } },
+        "/cdn/**": { redirect: { to: "//cdn.nitro.build/**", status: 302 } },
       },
     });
     const resolve = (path: string) => {
@@ -589,8 +683,8 @@ describe("edgeone config.json", () => {
     };
     expect(firstMatch(routes, "/base/r/special")?.headers?.Location).toBe("/special");
     expect(resolve("/base/r/a/b")).toBe("/all/a/b");
-    expect(resolve("/base/ext/a")).toBe("https://fastnode.khulnasoft.com/a");
-    expect(resolve("/base/cdn/a")).toBe("//cdn.fastnode.khulnasoft.com/a");
+    expect(resolve("/base/ext/a")).toBe("https://nitro.build/a");
+    expect(resolve("/base/cdn/a")).toBe("//cdn.nitro.build/a");
   });
 
   it("scopes method-scoped rules to their methods", async () => {

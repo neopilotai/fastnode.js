@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { serverFetch } from "fastnode";
+import { serverFetch } from "nitro";
 
 test("serverFetch from the main entry", async () => {
   const res = await serverFetch("/hello");

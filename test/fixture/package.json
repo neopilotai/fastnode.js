@@ -1,14 +1,14 @@
 {
-  "name": "fastnode-test-fixture",
+  "name": "nitro-test-fixture",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "fastnode build",
-    "preview": "fastnode preview",
-    "dev": "fastnode dev"
+    "build": "nitro build",
+    "preview": "nitro preview",
+    "dev": "nitro dev"
   },
   "devDependencies": {
-    "fastnode": "workspace:*",
-    "mono-jsx": "latest"
+    "mono-jsx": "latest",
+    "nitro": "workspace:*"
   }
 }

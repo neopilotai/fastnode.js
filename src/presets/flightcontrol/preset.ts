@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 
-const flightControl = defineFastnodePreset(
+const flightControl = defineNitroPreset(
   {
     extends: "node-server",
     serveStatic: true,

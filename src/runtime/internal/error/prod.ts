@@ -1,9 +1,9 @@
 import { HTTPError, type H3Event, type HTTPEvent } from "h3";
 import { createErrorHeaders, type InternalHandlerResponse } from "./utils.ts";
 import { FastResponse } from "srvx";
-import type { FastnodeErrorHandler } from "fastnode/types";
+import type { NitroErrorHandler } from "nitro/types";
 
-const errorHandler: FastnodeErrorHandler = (error, event) => {
+const errorHandler: NitroErrorHandler = (error, event) => {
   const res = defaultHandler(error, event);
   return new FastResponse(
     typeof res.body === "string" ? res.body : JSON.stringify(res.body, null, 2),
@@ -21,9 +21,10 @@ export function defaultHandler(error: HTTPError, event: HTTPEvent): InternalHand
     const url = (event as H3Event).url || new URL(event.req.url);
     const baseURL = import.meta.baseURL || "/";
     if (/^\/[^/]/.test(baseURL) && !url.pathname.startsWith(baseURL)) {
+      const path = url.pathname === baseURL.slice(0, -1) ? "" : url.pathname.slice(1);
       return {
         status: 302,
-        headers: new Headers({ location: `${baseURL}${url.pathname.slice(1)}${url.search}` }),
+        headers: new Headers({ location: `${baseURL}${path}${url.search}` }),
       };
     }
   }

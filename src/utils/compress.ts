@@ -3,14 +3,32 @@ import fsp from "node:fs/promises";
 import zlib from "node:zlib";
 import { glob } from "tinyglobby";
 import mime from "mime";
-import type { Fastnode } from "fastnode/types";
+import type { Nitro } from "nitro/types";
 import { resolve } from "pathe";
 
 const EncodingMap = { gzip: ".gz", br: ".br", zstd: ".zst" } as const;
 
-export async function compressPublicAssets(fastnode: Fastnode) {
+const DEFAULT_BROTLI_QUALITY = 10;
+
+export async function compressPublicAssets(nitro: Nitro) {
+  const compressPublicAssets = nitro.options.compressPublicAssets;
+  if (compressPublicAssets === false) {
+    return;
+  }
+
+  const {
+    gzip = false,
+    brotli = false,
+    zstd = false,
+  } = compressPublicAssets === true
+    ? { gzip: true, brotli: true, zstd: true }
+    : compressPublicAssets;
+  const brotliQuality =
+    (typeof brotli === "object" ? brotli.quality : undefined) ?? DEFAULT_BROTLI_QUALITY;
+  const zstdSupported = zlib.zstdCompress !== undefined;
+
   const publicFiles = await glob("**", {
-    cwd: fastnode.options.output.publicDir,
+    cwd: nitro.options.output.publicDir,
     absolute: false,
     dot: true,
     ignore: ["**/*.gz", "**/*.br", "**/*.zst"],
@@ -18,20 +36,7 @@ export async function compressPublicAssets(fastnode: Fastnode) {
 
   await Promise.all(
     publicFiles.map(async (fileName) => {
-      const compressPublicAssets = fastnode.options.compressPublicAssets;
-      if (compressPublicAssets === false) {
-        return;
-      }
-
-      const {
-        gzip = false,
-        brotli = false,
-        zstd = false,
-      } = compressPublicAssets === true
-        ? { gzip: true, brotli: true, zstd: true }
-        : compressPublicAssets;
-      const zstdSupported = zlib.zstdCompress !== undefined;
-      const filePath = resolve(fastnode.options.output.publicDir, fileName);
+      const filePath = resolve(nitro.options.output.publicDir, fileName);
 
       if (!isCompressibleFile(fileName)) {
         return;
@@ -67,11 +72,13 @@ export async function compressPublicAssets(fastnode: Fastnode) {
             return;
           }
           const brotliOptions = {
-            [zlib.constants.BROTLI_PARAM_MODE]: isTextMime(mimeType)
-              ? zlib.constants.BROTLI_MODE_TEXT
-              : zlib.constants.BROTLI_MODE_GENERIC,
-            [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_DEFAULT_QUALITY,
-            [zlib.constants.BROTLI_PARAM_SIZE_HINT]: fileContents.length,
+            params: {
+              [zlib.constants.BROTLI_PARAM_MODE]: isTextMime(mimeType)
+                ? zlib.constants.BROTLI_MODE_TEXT
+                : zlib.constants.BROTLI_MODE_GENERIC,
+              [zlib.constants.BROTLI_PARAM_QUALITY]: brotliQuality,
+              [zlib.constants.BROTLI_PARAM_SIZE_HINT]: fileContents.length,
+            },
           };
           const compressedBuff: Buffer = await new Promise((resolve, reject) => {
             const cb = (error: Error | null, result: Buffer) =>

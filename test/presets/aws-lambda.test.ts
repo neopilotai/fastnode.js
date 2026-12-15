@@ -2,11 +2,11 @@ import type { APIGatewayProxyEvent, APIGatewayProxyEventV2 } from "aws-lambda";
 import { resolve } from "pathe";
 import { describe } from "vitest";
 import { parseURL, parseQuery } from "ufo";
-import { setupTest, testFastnode } from "../tests.ts";
+import { setupTest, testNitro } from "../tests.ts";
 
-describe("fastnode:preset:aws-lambda-v2", async () => {
+describe("nitro:preset:aws-lambda-v2", async () => {
   const ctx = await setupTest("aws-lambda");
-  testFastnode(ctx, async () => {
+  testNitro(ctx, async () => {
     const { handler } = await import(resolve(ctx.outDir, "server/index.mjs"));
     return async ({ url, headers, method, body }) => {
       const { pathname, search } = parseURL(url);
@@ -44,9 +44,9 @@ describe("fastnode:preset:aws-lambda-v2", async () => {
   });
 });
 
-describe("fastnode:preset:aws-lambda-v1", async () => {
+describe("nitro:preset:aws-lambda-v1", async () => {
   const ctx = await setupTest("aws-lambda");
-  testFastnode({ ...ctx, lambdaV1: true }, async () => {
+  testNitro({ ...ctx, lambdaV1: true }, async () => {
     const { handler } = await import(resolve(ctx.outDir, "server/index.mjs"));
     return async ({ url, headers, method, body }) => {
       const { pathname, search } = parseURL(url);
@@ -89,7 +89,7 @@ function webResponse(awsResponse: any) {
     ? Buffer.from(awsResponse.body, "base64")
     : (awsResponse.body as string);
 
-  return new Response(body, {
+  return new Response([204, 304].includes(awsResponse.statusCode) ? null : body, {
     status: awsResponse.statusCode,
     headers,
   });

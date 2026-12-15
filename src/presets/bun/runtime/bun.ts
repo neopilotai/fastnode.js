@@ -1,18 +1,18 @@
-import "#fastnode/virtual/polyfills";
+import "#nitro/virtual/polyfills";
 import type { ServerRequest } from "srvx";
 import { serve } from "srvx/bun";
 import wsAdapter from "crossws/adapters/bun";
 
-import { useFastnodeApp } from "fastnode/app";
-import { startScheduleRunner } from "#fastnode/runtime/task";
-import { trapUnhandledErrors } from "#fastnode/runtime/error/hooks";
-import { resolveWebsocketHooks } from "#fastnode/runtime/app";
-import { resolveServeOptions } from "#fastnode/runtime/serve";
-import { setupCloseHooks } from "#fastnode/runtime/shutdown";
+import { useNitroApp } from "nitro/app";
+import { startScheduleRunner } from "#nitro/runtime/task";
+import { trapUnhandledErrors } from "#nitro/runtime/error/hooks";
+import { resolveWebsocketHooks } from "#nitro/runtime/app";
+import { resolveServeOptions } from "#nitro/runtime/serve";
+import { setupCloseHooks } from "#nitro/runtime/shutdown";
 
-const fastnodeApp = useFastnodeApp();
+const nitroApp = useNitroApp();
 
-let _fetch = fastnodeApp.fetch;
+let _fetch = nitroApp.fetch;
 
 const ws = import.meta._websocket ? wsAdapter({ resolve: resolveWebsocketHooks }) : undefined;
 
@@ -21,7 +21,7 @@ if (import.meta._websocket) {
     if (req.headers.get("upgrade") === "websocket") {
       return ws!.handleUpgrade(req, req.runtime!.bun!.server) as Promise<Response>;
     }
-    return fastnodeApp.fetch(req);
+    return nitroApp.fetch(req);
   };
 }
 

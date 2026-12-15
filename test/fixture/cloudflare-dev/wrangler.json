@@ -1,5 +1,5 @@
 {
-  "name": "fastnode-dev-bindings-test",
+  "name": "nitro-dev-bindings-test",
   "compatibility_date": "2025-04-01",
   "vars": { "TEST_VAR": "default" },
   "env": {

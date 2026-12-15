@@ -1,9 +1,9 @@
 import solid from "vite-plugin-solid";
 import { defineConfig } from "vite";
-import { fastnode } from "fastnode/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  plugins: [solid({ ssr: true }), fastnode()],
+  plugins: [solid({ ssr: true }), nitro()],
   esbuild: { jsx: "preserve", jsxImportSource: "solid-js" },
   environments: {
     ssr: {

@@ -1,9 +1,9 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 import { writeFile } from "../_utils/fs.ts";
 import { resolve } from "pathe";
-import { builtinModules } from "node:module";
+import { isNodeBuiltin } from "../../build/plugins/builtins.ts";
 
-const denoServer = defineFastnodePreset(
+const denoServer = defineNitroPreset(
   {
     entry: "./deno/runtime/deno-server",
     serveStatic: true,
@@ -12,14 +12,13 @@ const denoServer = defineFastnodePreset(
       preview: "deno -A ./server/index.mjs",
     },
     rollupConfig: {
-      external: (id) =>
-        id.startsWith("https://") || id.startsWith("node:") || builtinModules.includes(id),
+      external: (id) => id.startsWith("https://") || id.startsWith("node:") || isNodeBuiltin(id),
       output: {
         hoistTransitiveImports: false,
       },
     },
     hooks: {
-      async compiled(fastnode) {
+      async compiled(nitro) {
         // https://docs.deno.com/runtime/fundamentals/configuration/
         const denoJSON = {
           tasks: {
@@ -27,7 +26,7 @@ const denoServer = defineFastnodePreset(
           },
         };
         await writeFile(
-          resolve(fastnode.options.output.dir, "deno.json"),
+          resolve(nitro.options.output.dir, "deno.json"),
           JSON.stringify(denoJSON, null, 2)
         );
       },

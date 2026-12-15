@@ -30,7 +30,7 @@ describe("zephyr preset", () => {
     const preset = await getZephyrPreset();
     const hooks = preset.hooks!;
 
-    const fastnode = {
+    const nitro = {
       options: {
         preset: "zephyr",
         rootDir: process.cwd() + "/",
@@ -50,17 +50,17 @@ describe("zephyr preset", () => {
       },
     } as any;
 
-    await hooks["build:before"]?.(fastnode);
-    expect(fastnode.options.alias).toEqual({ "node:fs": "/custom/fs" });
+    await hooks["build:before"]?.(nitro);
+    expect(nitro.options.alias).toEqual({ "node:fs": "/custom/fs" });
     const { resolveBuildEnv } = await import("../../src/build/env.ts");
-    const env = await resolveBuildEnv(fastnode);
+    const env = await resolveBuildEnv(nitro);
     expect(env.external).toContain("cloudflare:workers");
     expect(env.external).toContain("node:fs");
     expect(env.alias["node:path"]).toBe("node:path");
     expect(env.alias["node:fs"]).toBe("/custom/fs");
     expect(env.inject.Buffer).toEqual(["node:buffer", "Buffer"]);
-    expect(fastnode.logger.info).not.toHaveBeenCalled();
-    expect(fastnode.logger.success).not.toHaveBeenCalled();
+    expect(nitro.logger.info).not.toHaveBeenCalled();
+    expect(nitro.logger.success).not.toHaveBeenCalled();
   });
 
   it("deploys with the deploy command", async () => {
@@ -72,7 +72,7 @@ describe("zephyr preset", () => {
 
     const preset = await getZephyrPreset();
 
-    const fastnode = {
+    const nitro = {
       options: {
         rootDir: "/tmp/project",
         baseURL: "/docs/",
@@ -87,7 +87,7 @@ describe("zephyr preset", () => {
       },
     } as any;
 
-    await (preset.commands!.deploy as (fastnode: any) => Promise<void>)(fastnode);
+    await (preset.commands!.deploy as (nitro: any) => Promise<void>)(nitro);
 
     expect(importDepMock).toHaveBeenCalledWith({
       id: "zephyr-agent",
@@ -99,10 +99,10 @@ describe("zephyr preset", () => {
       outputDir: "/tmp/zephyr-output",
       publicDir: "/tmp/zephyr-output/client/docs",
     });
-    expect(fastnode.logger.success).toHaveBeenCalledWith(
-      "[zephyr-fastnode-preset] Zephyr deployment succeeded: https://example.zephyr-cloud.io"
+    expect(nitro.logger.success).toHaveBeenCalledWith(
+      "[zephyr-nitro-preset] Zephyr deployment succeeded: https://example.zephyr-cloud.io"
     );
-    expect(fastnode.logger.info).not.toHaveBeenCalled();
+    expect(nitro.logger.info).not.toHaveBeenCalled();
   });
 
   it("skips deploy on build by default", async () => {
@@ -114,7 +114,7 @@ describe("zephyr preset", () => {
 
     const preset = await getZephyrPreset();
     const hooks = preset.hooks!;
-    const fastnode = {
+    const nitro = {
       options: {
         output: {
           dir: "/tmp/zephyr-output",
@@ -126,14 +126,14 @@ describe("zephyr preset", () => {
       },
     } as any;
 
-    await hooks.compiled?.(fastnode);
+    await hooks.compiled?.(nitro);
 
     expect(importDepMock).not.toHaveBeenCalled();
     expect(uploadOutputToZephyr).not.toHaveBeenCalled();
-    expect(fastnode.logger.info).toHaveBeenCalledWith(
-      "[zephyr-fastnode-preset] Skipping Zephyr deploy on build (use `fastnode deploy` or set `zephyr.deployOnBuild`)."
+    expect(nitro.logger.info).toHaveBeenCalledWith(
+      "[zephyr-nitro-preset] Skipping Zephyr deploy on build (use `nitro deploy` or set `zephyr.deployOnBuild`)."
     );
-    expect(fastnode.logger.success).not.toHaveBeenCalled();
+    expect(nitro.logger.success).not.toHaveBeenCalled();
   });
 
   it("deploys on build once with deployOnBuild", async () => {
@@ -142,7 +142,7 @@ describe("zephyr preset", () => {
 
     const preset = await getZephyrPreset();
     const hooks = preset.hooks!;
-    const fastnode = {
+    const nitro = {
       options: {
         rootDir: "/tmp/project",
         baseURL: "/",
@@ -158,16 +158,16 @@ describe("zephyr preset", () => {
       },
     } as any;
 
-    await hooks.compiled?.(fastnode);
+    await hooks.compiled?.(nitro);
     expect(uploadOutputToZephyr).toHaveBeenCalledTimes(1);
-    expect(fastnode.logger.success).toHaveBeenCalledWith(
-      "[zephyr-fastnode-preset] Zephyr deployment succeeded."
+    expect(nitro.logger.success).toHaveBeenCalledWith(
+      "[zephyr-nitro-preset] Zephyr deployment succeeded."
     );
 
-    await (preset.commands!.deploy as (fastnode: any) => Promise<void>)(fastnode);
+    await (preset.commands!.deploy as (nitro: any) => Promise<void>)(nitro);
     expect(uploadOutputToZephyr).toHaveBeenCalledTimes(1);
-    expect(fastnode.logger.info).toHaveBeenCalledWith(
-      "[zephyr-fastnode-preset] Zephyr deployment already done during build."
+    expect(nitro.logger.info).toHaveBeenCalledWith(
+      "[zephyr-nitro-preset] Zephyr deployment already done during build."
     );
   });
 });

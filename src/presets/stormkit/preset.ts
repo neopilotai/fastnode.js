@@ -1,6 +1,6 @@
-import { defineFastnodePreset } from "../_utils/preset.ts";
+import { defineNitroPreset } from "../_utils/preset.ts";
 
-const stormkit = defineFastnodePreset(
+const stormkit = defineNitroPreset(
   {
     entry: "./stormkit/runtime/stormkit",
     output: {

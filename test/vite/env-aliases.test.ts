@@ -3,17 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { InlineConfig } from "vite";
-import { fastnode } from "../../src/vite.ts";
+import { nitro } from "../../src/vite.ts";
 
 const { createBuilder, createServer } = (await import(
-  process.env.FASTNODE_VITE_PKG || "vite"
+  process.env.NITRO_VITE_PKG || "vite"
 )) as typeof import("vite");
 
-describe("vite: fastnode aliases in host environments", () => {
+describe("vite: nitro aliases in host environments", () => {
   let rootDir: string;
   let appFile: string;
   let serverFile: string;
-  let fastnodeOnlyFile: string;
+  let nitroOnlyFile: string;
   let ssrEntry: string;
 
   const createConfig = (): InlineConfig => ({
@@ -26,27 +26,27 @@ describe("vite: fastnode aliases in host environments", () => {
       ssr: { build: { rollupOptions: { input: ssrEntry } } },
     },
     plugins: [
-      fastnode({
+      nitro({
         preset: "standard",
         serverDir: "./",
         output: { dir: join(rootDir, ".output") },
-        alias: { "#x": serverFile, "#late": serverFile, "#fastnode-only": fastnodeOnlyFile },
+        alias: { "#x": serverFile, "#late": serverFile, "#nitro-only": nitroOnlyFile },
       }),
       { name: "late-alias", config: () => ({ resolve: { alias: { "#late": appFile } } }) },
     ],
   });
 
   beforeAll(() => {
-    rootDir = realpathSync(mkdtempSync(join(tmpdir(), "fastnode-env-aliases-")));
+    rootDir = realpathSync(mkdtempSync(join(tmpdir(), "nitro-env-aliases-")));
     mkdirSync(join(rootDir, "app"), { recursive: true });
     mkdirSync(join(rootDir, "api"), { recursive: true });
     appFile = join(rootDir, "app/x-app.ts");
     serverFile = join(rootDir, "app/x-server.ts");
-    fastnodeOnlyFile = join(rootDir, "app/fastnode-only.ts");
+    nitroOnlyFile = join(rootDir, "app/nitro-only.ts");
     ssrEntry = join(rootDir, "app/entry-server.ts");
     writeFileSync(appFile, `export const side = "app";`);
     writeFileSync(serverFile, `export const side = "server";`);
-    writeFileSync(fastnodeOnlyFile, `export const side = "fastnode-only";`);
+    writeFileSync(nitroOnlyFile, `export const side = "nitro-only";`);
     writeFileSync(
       ssrEntry,
       `import { side } from "#x";\nexport default { fetch: () => new Response(side) };`
@@ -75,7 +75,7 @@ describe("vite: fastnode aliases in host environments", () => {
     test.each([
       ["client", "app"],
       ["ssr", "app"],
-      ["fastnode", "server"],
+      ["nitro", "server"],
     ] as const)("resolves a conflicting alias in the %s environment", async (env, side) => {
       for (const id of ["#x", "#late"]) {
         const resolved = await server.environments[env].pluginContainer.resolveId(id, ssrEntry);
@@ -83,13 +83,13 @@ describe("vite: fastnode aliases in host environments", () => {
       }
     });
 
-    test("resolves a fastnode-only alias in every environment", async () => {
-      for (const env of ["client", "ssr", "fastnode"]) {
+    test("resolves a nitro-only alias in every environment", async () => {
+      for (const env of ["client", "ssr", "nitro"]) {
         const resolved = await server.environments[env].pluginContainer.resolveId(
-          "#fastnode-only",
+          "#nitro-only",
           ssrEntry
         );
-        expect(resolved?.id).toBe(fastnodeOnlyFile);
+        expect(resolved?.id).toBe(nitroOnlyFile);
       }
     });
   });

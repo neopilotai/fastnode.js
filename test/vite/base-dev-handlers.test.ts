@@ -6,7 +6,7 @@ import type { ViteDevServer } from "vite";
 import { beforeAll, afterAll, describe, expect, test } from "vitest";
 
 const { createServer } = (await import(
-  process.env.FASTNODE_VITE_PKG || "vite"
+  process.env.NITRO_VITE_PKG || "vite"
 )) as typeof import("vite");
 
 describe.each(["/", "/app/"])("vite:dev handlers under base (baseURL: %s)", (baseURL) => {
@@ -21,8 +21,8 @@ describe.each(["/", "/app/"])("vite:dev handlers under base (baseURL: %s)", (bas
   beforeAll(async () => {
     upstream = createHTTPServer((req, res) => res.end(`upstream:${req.url}`));
     await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
-    process.env.FASTNODE_TEST_UPSTREAM = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-    process.env.FASTNODE_TEST_BASE_URL = baseURL;
+    process.env.NITRO_TEST_UPSTREAM = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    process.env.NITRO_TEST_BASE_URL = baseURL;
     process.chdir(rootDir);
     server = await createServer({ root: rootDir, logLevel: "warn" });
     await server.listen("0" as unknown as number);
@@ -37,8 +37,8 @@ describe.each(["/", "/app/"])("vite:dev handlers under base (baseURL: %s)", (bas
   afterAll(async () => {
     await server?.close();
     upstream?.close();
-    delete process.env.FASTNODE_TEST_UPSTREAM;
-    delete process.env.FASTNODE_TEST_BASE_URL;
+    delete process.env.NITRO_TEST_UPSTREAM;
+    delete process.env.NITRO_TEST_BASE_URL;
     process.chdir(originalCwd);
   });
 
@@ -47,6 +47,25 @@ describe.each(["/", "/app/"])("vite:dev handlers under base (baseURL: %s)", (bas
       [url("/_assets/probe/a.woff2"), undefined],
       [url("/_assets/probe/a"), "font"],
       [url("/_probe/b.woff2"), undefined],
+    ]) {
+      const headers: Record<string, string> = { accept: "*/*" };
+      if (fetchDest) {
+        headers["sec-fetch-dest"] = fetchDest;
+      }
+      const response = await fetch(`${serverURL}${path}`, { headers, redirect: "manual" });
+      const label = `${path} (sec-fetch-dest: ${fetchDest})`;
+      expect(response.status, label).toBe(200);
+      expect(await response.text(), label).toBe(`probe:${path}`);
+    }
+  });
+
+  test("routes asset-like requests to a routed dev middleware", async () => {
+    for (const [path, fetchDest] of [
+      [url("/_assets/mw/a"), undefined],
+      [url("/_assets/mw/a"), "font"],
+      [url("/_assets/mw/a.woff2"), undefined],
+      [url("/_assets/mw/a.woff2"), "font"],
+      [url("/_assets/mw/a.js"), "script"],
     ]) {
       const headers: Record<string, string> = { accept: "*/*" };
       if (fetchDest) {

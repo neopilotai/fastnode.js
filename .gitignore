@@ -2,9 +2,9 @@
 node_modules
 jspm_packages
 
-# Fastnode
-fastnode.d.ts
-.fastnode
+# Nitro
+nitro.d.ts
+.nitro
 .data
 
 package-lock.json

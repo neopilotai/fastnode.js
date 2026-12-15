@@ -1,4 +1,4 @@
-import type { FastnodeDepsOptions, FastnodeOptions } from "fastnode/types";
+import type { NitroDepsOptions, NitroOptions } from "nitro/types";
 import type { BuiltinDriverName } from "unstorage";
 import { importDep } from "./dep.ts";
 import type { LibDep } from "./dep.ts";
@@ -24,8 +24,8 @@ export interface ResolvedKVMount extends KVMountConfig {
 }
 
 /** KV mounts configured for the current build. */
-export function resolveKVMounts(options: FastnodeOptions): KVMountConfig[] {
-  const isDevOrPrerender = options.dev || options.preset === "fastnode-prerender";
+export function resolveKVMounts(options: NitroOptions): KVMountConfig[] {
+  const isDevOrPrerender = options.dev || options.preset === "nitro-prerender";
   const mounts = isDevOrPrerender ? { ...options.kv, ...options.devStorage } : options.kv;
   return Object.entries(mounts).map(([path, { driver: name, ...driverOpts }]) => ({
     path,
@@ -35,7 +35,7 @@ export function resolveKVMounts(options: FastnodeOptions): KVMountConfig[] {
 }
 
 /** Resolve the driver modules of the configured KV mounts (`unstorage` is imported on demand). */
-export async function resolveKVDrivers(options: FastnodeOptions): Promise<ResolvedKVMount[]> {
+export async function resolveKVDrivers(options: NitroOptions): Promise<ResolvedKVMount[]> {
   const mounts = resolveKVMounts(options);
   if (mounts.length === 0) {
     return [];
@@ -57,7 +57,7 @@ export async function resolveKVDrivers(options: FastnodeOptions): Promise<Resolv
 /** Import `unstorage` from the project, installing it on demand. */
 export function importUnstorage(opts: {
   dir: string;
-  deps?: FastnodeDepsOptions;
+  deps?: NitroDepsOptions;
   reason: string;
 }): Promise<typeof import("unstorage")> {
   return importDep({ id: "unstorage", ...opts });

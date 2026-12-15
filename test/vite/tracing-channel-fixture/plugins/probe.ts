@@ -1,5 +1,5 @@
 import { subscribe } from "node:diagnostics_channel";
-import { definePlugin } from "fastnode";
+import { definePlugin } from "nitro";
 
 const state = ((globalThis as any).__tracingProbe ??= { counts: {}, subscribed: false });
 

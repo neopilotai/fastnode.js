@@ -2,6 +2,7 @@ import type { H3Event } from "h3";
 import { describe, expect, it, vi } from "vitest";
 import {
   devErrorRecoveryScript,
+  extractCspScriptNonce,
   isDocumentRequest,
   appendDevErrorRecovery,
   isRecoverableDevErrorPage,
@@ -101,7 +102,7 @@ async function runRecoveryScript(
     querySelector: () => (opts.clientModules ? {} : null),
   };
   const source = devErrorRecoveryScript({
-    url: "/_fastnode/dev/reload",
+    url: "/_nitro/dev/reload",
     id: "a",
     v: 1,
     poll: opts.poll,
@@ -135,8 +136,8 @@ async function runRecoveryScript(
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-const checkURL = "/_fastnode/dev/reload?id=a";
-const waitURL = (v: number) => `/_fastnode/dev/reload?id=a&v=${v}`;
+const checkURL = "/_nitro/dev/reload?id=a";
+const waitURL = (v: number) => `/_nitro/dev/reload?id=a&v=${v}`;
 
 describe("dev error page recovery", () => {
   it("only rewrites GET HTML 5xx responses in an ASCII-compatible encoding", () => {
@@ -183,7 +184,7 @@ describe("dev error page recovery", () => {
       headers: { "content-type": "text/html", "content-length": "11" },
     });
     const recovered = appendDevErrorRecovery(res, {
-      url: "/base/_fastnode/dev/reload",
+      url: "/base/_nitro/dev/reload",
       id: "a",
       v: 3,
     });
@@ -200,7 +201,7 @@ describe("dev error page recovery", () => {
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       rest += decoder.decode(chunk.value);
     }
-    expect(rest).toContain(`{"url":"/base/_fastnode/dev/reload","id":"a","v":3}`);
+    expect(rest).toContain(`{"url":"/base/_nitro/dev/reload","id":"a","v":3}`);
     expect(rest.trimEnd().endsWith("</script>")).toBe(true);
   });
 
@@ -213,10 +214,52 @@ describe("dev error page recovery", () => {
         base: "/app/",
       }).text();
     expect(await page({ "sec-fetch-dest": "document" })).toContain(
-      JSON.stringify({ url: "/app/_fastnode/dev/reload", id: signal.id, v: 1 })
+      JSON.stringify({ url: "/app/_nitro/dev/reload", id: signal.id, v: 1 })
     );
     expect(await page({ "sec-fetch-dest": "empty" })).toBe("<p>error</p>");
     expect(await page({ "sec-fetch-dest": "document" }, "POST")).toBe("<p>error</p>");
+  });
+
+  it("extracts script nonces from Content-Security-Policy headers", () => {
+    expect(extractCspScriptNonce(null)).toBeUndefined();
+    expect(extractCspScriptNonce("default-src 'self'")).toBeUndefined();
+    expect(extractCspScriptNonce("default-src 'self'; script-src 'self' 'nonce-abc123+/_='")).toBe(
+      "abc123+/_="
+    );
+    expect(
+      extractCspScriptNonce(
+        "default-src 'nonce-def'; script-src 'nonce-scr'; script-src-elem 'nonce-elem'"
+      )
+    ).toBe("elem");
+    expect(extractCspScriptNonce("default-src 'self' 'nonce-def'")).toBe("def");
+    // script-src without a nonce overrides default-src and does not inherit its nonce
+    expect(extractCspScriptNonce("default-src 'nonce-def'; script-src 'self'")).toBeUndefined();
+    // Multiple enforced policies: select a nonce accepted by every policy
+    expect(
+      extractCspScriptNonce("script-src 'nonce-YWFh' 'nonce-YmJi', script-src 'nonce-YmJi'")
+    ).toBe("YmJi");
+    expect(
+      extractCspScriptNonce("script-src 'nonce-YWFh', script-src 'nonce-YmJi'")
+    ).toBeUndefined();
+    expect(extractCspScriptNonce("script-src 'nonce-YWFh', script-src 'self'")).toBeUndefined();
+    expect(extractCspScriptNonce("script-src 'nonce-YWFh', img-src 'self'")).toBe("YWFh");
+  });
+
+  it("attaches the response CSP script nonce to the appended recovery script", async () => {
+    const signal = new DevReloadSignal();
+    const res = new Response("<p>error</p>", {
+      status: 500,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-r4nd0m=='",
+      },
+    });
+    const html = await withDevErrorRecovery(
+      new Request("http://localhost/", { headers: { "sec-fetch-dest": "document" } }),
+      res,
+      { signal, base: "/" }
+    ).text();
+    expect(html).toContain(`<script type="module" nonce="r4nd0m==">`);
   });
 
   it("escapes the embedded state to ASCII", () => {
@@ -392,7 +435,7 @@ describe("dev error page recovery across tabs", () => {
 describe("dev reload signal", () => {
   const request = (signal: DevReloadSignal, query: string, abort?: AbortSignal) => {
     const event = {
-      url: new URL(`http://localhost/_fastnode/dev/reload?${query}`),
+      url: new URL(`http://localhost/_nitro/dev/reload?${query}`),
       req: { signal: abort },
       res: { headers: new Headers() },
     } as unknown as H3Event;

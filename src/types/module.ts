@@ -1,32 +1,28 @@
-import type { Fastnode } from "./fastnode.ts";
+import type { Nitro } from "./nitro.ts";
 
 /**
- * Accepted input formats for Fastnode modules.
+ * Accepted input formats for Nitro modules.
  *
- * Can be a module path string, a {@link FastnodeModule} object, a bare setup
- * function, or an object with a `fastnode` key containing a {@link FastnodeModule}.
+ * Can be a module path string, a {@link NitroModule} object, a bare setup
+ * function, or an object with a `nitro` key containing a {@link NitroModule}.
  *
- * @see https://fastnode.khulnasoft.com/config/features#modules
+ * @see https://nitro.build/config/features#modules
  */
-export type FastnodeModuleInput =
-  | string
-  | FastnodeModule
-  | FastnodeModule["setup"]
-  | { fastnode: FastnodeModule };
+export type NitroModuleInput = string | NitroModule | NitroModule["setup"] | { nitro: NitroModule };
 
 /**
- * A Fastnode module that extends behavior during initialization.
+ * A Nitro module that extends behavior during initialization.
  *
- * Modules receive the {@link Fastnode} instance and can register hooks,
+ * Modules receive the {@link Nitro} instance and can register hooks,
  * add handlers, modify options, or perform other setup tasks.
  *
  * @example
  * ```ts
  * export default {
  *   name: "my-module",
- *   fastnode: {
- *     setup(fastnode) {
- *       fastnode.hooks.hook("compiled", () => {
+ *   nitro: {
+ *     setup(nitro) {
+ *       nitro.hooks.hook("compiled", () => {
  *         console.log("Build complete!");
  *       });
  *     },
@@ -34,9 +30,9 @@ export type FastnodeModuleInput =
  * };
  * ```
  *
- * @see https://fastnode.khulnasoft.com/config/features#modules
+ * @see https://nitro.build/config/features#modules
  */
-export interface FastnodeModule {
+export interface NitroModule {
   name?: string;
-  setup: (this: void, fastnode: Fastnode) => void | Promise<void>;
+  setup: (this: void, nitro: Nitro) => void | Promise<void>;
 }

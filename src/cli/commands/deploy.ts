@@ -5,18 +5,18 @@ import consola from "consola";
 import {
   build,
   copyPublicAssets,
-  createFastnode,
+  createNitro,
   deploy,
   getBuildInfo,
   prepare,
   prerender,
-} from "fastnode/builder";
+} from "../../builder.ts";
 import { buildArgs } from "./build.ts";
 
 export default defineCommand({
   meta: {
     name: "deploy",
-    description: "Build and deploy fastnode project for production",
+    description: "Build and deploy nitro project for production",
   },
   args: {
     ...buildArgs,
@@ -31,6 +31,7 @@ export default defineCommand({
     let preset = args.preset;
     let envName = args.envName;
     let outputDir: string | undefined;
+    let savedDeployCommand: string | undefined;
     if (args.prebuilt) {
       const lastBuild = await getBuildInfo({ rootDir });
       if (!lastBuild.buildInfo) {
@@ -52,16 +53,18 @@ export default defineCommand({
         envName = lastBuild.buildInfo.envName;
       }
       outputDir = lastBuild.outputDir;
+      savedDeployCommand = lastBuild.buildInfo.commands?.deploy;
     }
 
-    const fastnode = await createFastnode(
+    const nitro = await createNitro(
       {
         rootDir,
         dev: false,
         minify: args.minify,
         preset,
-        builder: args.builder as "rollup" | "rolldown" | "vite",
+        builder: args.builder as "rollup" | "rolldown" | "rspack" | "vite" | "bun",
         output: outputDir ? { dir: outputDir } : undefined,
+        commands: savedDeployCommand ? { deploy: savedDeployCommand } : undefined,
       },
       {
         compatibilityDate: args.compatibilityDate as DateString,
@@ -73,20 +76,20 @@ export default defineCommand({
 
     try {
       if (!args.prebuilt) {
-        await prepare(fastnode);
+        await prepare(nitro);
         // The vite builder copies public assets and prerenders after building the client
-        if (fastnode.options.builder !== "vite") {
-          await copyPublicAssets(fastnode);
-          await prerender(fastnode);
+        if (nitro.options.builder !== "vite") {
+          await copyPublicAssets(nitro);
+          await prerender(nitro);
         }
-        await build(fastnode);
+        await build(nitro);
       }
-      await deploy(fastnode, { args: extraArgs });
+      await deploy(nitro, { args: extraArgs });
     } catch (error) {
       consola.error(error);
       process.exitCode = 1;
     } finally {
-      await fastnode.close();
+      await nitro.close();
     }
   },
 });

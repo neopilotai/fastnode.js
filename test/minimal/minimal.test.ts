@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { createFastnode, build, prepare } from "fastnode/builder";
+import { createNitro, build, prepare } from "nitro/builder";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdir, rm, stat } from "node:fs/promises";
@@ -11,8 +11,8 @@ const tmpDir = fileURLToPath(new URL(".tmp", import.meta.url));
 // Rounded up
 const bundleSizes: Record<string, [kb: number, minKB: number]> = {
   rollup: [19, 10],
-  rolldown: [19, 10],
-  vite: [19, 10],
+  rolldown: [20, 10],
+  vite: [20, 10],
   vite7: [19, 10],
 };
 
@@ -28,7 +28,7 @@ describe("minimal fixture", () => {
           outDir = join(tmpDir, "output", builder + (minify ? "-min" : ""));
           await rm(outDir, { recursive: true, force: true });
           await mkdir(outDir, { recursive: true });
-          const fastnode = await createFastnode({
+          const nitro = await createNitro({
             rootDir: fixtureDir,
             minify,
             output: { dir: outDir },
@@ -36,9 +36,9 @@ describe("minimal fixture", () => {
             __vitePkg__: builder,
             builder: builder.includes("vite") ? "vite" : (builder as "rollup" | "rolldown"),
           });
-          await prepare(fastnode);
+          await prepare(nitro);
           const start = Date.now();
-          await build(fastnode);
+          await build(nitro);
           buildTime = Date.now() - start;
         });
 

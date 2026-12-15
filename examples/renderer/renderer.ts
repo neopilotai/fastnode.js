@@ -1,4 +1,4 @@
-import { fetch } from "fastnode";
+import { fetch } from "nitro";
 
 export default async function renderer({ url }: { req: Request; url: URL }) {
   const apiRes = await fetch("/api/hello").then((res) => res.text());
