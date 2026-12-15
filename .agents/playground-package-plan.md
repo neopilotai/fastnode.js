@@ -1,5 +1,10 @@
 # Plan: Playground structure + `lib/` → `package/` rename
 
+> **Status: COMPLETE** — implemented in `70e974a5` (playground) and
+> `6e7a5963` (`lib/` → `package/`). Verified: typecheck, lint, unit tests,
+> `pnpm build`, `pnpm pack --dry-run`, and live playground smoke test
+> (`/`, `/hello`, `/api/health`, `/server-entry`, `/robots.txt`, 404).
+
 Goal: make `playground/` a useful, extensible manual dev app (without becoming a
 second test suite), and give `lib/` a name that reflects its real role —
 published package support files, not compiled library code.
