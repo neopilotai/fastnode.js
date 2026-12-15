@@ -50,9 +50,11 @@ Explicitly NOT proposed (deferred or rejected):
 
 - `src/core/{hooks,lifecycle}.ts` — hooks are a `Hookable` instance in
   `nitro.ts` (118 LoC total); splitting is premature.
-- `src/integrations/{vite,rsbuild}` — they already live cohesively in
-  `src/build/vite` and `src/build/rsbuild`, and are chunked specially by
-  `build.config.ts`. High risk, low value.
+- `src/integrations/{vite,rsbuild}` — EVALUATED, rejected. They are already
+  cohesive under `src/build/vite` and `src/build/rsbuild` (they *are* build
+  plugins), `build.config.ts` chunk naming special-cases
+  `build/vite/**` → `_build/vite.[name].mjs`, and a move would rewrite dozens
+  of internal `../../` imports for no ownership gain.
 - `.changeset/` — repo uses changelogen (`changelog.config.ts`), not
   changesets.
 - Root `shims/` vs `src/shims/` — both stay; root holds the linked
