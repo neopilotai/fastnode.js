@@ -21,7 +21,7 @@
   },
   "files": [
     "dist",
-    "lib",
+    "package",
     "skills"
   ],
   "type": "module",
@@ -39,21 +39,21 @@
     "./config": "./dist/runtime/config.mjs",
     "./context": "./dist/runtime/context.mjs",
     "./database": "./dist/runtime/database.mjs",
-    "./h3": "./lib/h3.mjs",
+    "./h3": "./package/exports/h3.mjs",
     "./kv": "./dist/runtime/kv.mjs",
     "./meta": "./dist/runtime/meta.mjs",
     "./package.json": "./package.json",
     "./runtime-config": "./dist/runtime/runtime-config.mjs",
     "./rsbuild": "./dist/rsbuild.mjs",
-    "./rsbuild/types": "./lib/rsbuild.types.mjs",
+    "./rsbuild/types": "./package/exports/rsbuild.types.mjs",
     "./services": "./dist/runtime/services.mjs",
     "./storage": "./dist/runtime/storage.mjs",
     "./task": "./dist/runtime/task.mjs",
-    "./tsconfig": "./lib/tsconfig.json",
+    "./tsconfig": "./package/tsconfig.json",
     "./types": "./dist/types/index.mjs",
     "./vite": "./dist/vite.mjs",
     "./vite/runtime": "./dist/runtime/vite.mjs",
-    "./vite/types": "./lib/vite.types.mjs"
+    "./vite/types": "./package/exports/vite.types.mjs"
   },
   "scripts": {
     "build": "pnpm gen-presets && obuild",

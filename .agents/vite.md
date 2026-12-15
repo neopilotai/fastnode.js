@@ -249,7 +249,7 @@ read from `nitro.options.vite`):
 - `assetsImport` (default: true) — `?assets` imports (ported from `@hiogawa/vite-plugin-fullstack`):
   `_assets.ts` (plugin), `_assets-dev.ts` (dev css collection, vite client css `<link>` HMR patches),
   `_assets-build.ts` (manifest written by `buildEnvironments()` before the Nitro build). The bundler-agnostic contract (result types, virtual ids, `mergeAssets` runtime, manifest
-  format) is in `src/build/_assets-import.ts`, and the `*?assets` module types in `lib/assets.types.d.mts`. The plugins
+  format) is in `src/build/_assets-import.ts`, and the `*?assets` module types in `package/exports/assets.types.d.mts`. The plugins
   are always registered (Vite resolves plugins before Nitro loads its config) and their hooks are
   skipped when disabled
 - `serverReload` (default: true) — reload the dev worker on server-only module changes

@@ -192,7 +192,7 @@ export default {
     compatDate: {
       name: "compatDate",
       async generate(ctx) {
-        // const { compatibilityChanges } = await import("./lib/meta.mjs");
+        // const { compatibilityChanges } = await import("./package/meta.mjs");
 
         // const table = [
         //   "| Compatibility date | Platform | Description |",
