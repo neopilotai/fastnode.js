@@ -3,21 +3,14 @@ import type { WatchConfigOptions } from "c12";
 import type { ChokidarOptions } from "chokidar";
 import type { CompatibilityDateSpec, CompatibilityDates } from "compatx";
 import type { LogLevel } from "./_consola.ts";
-import type { ConnectorName, ConnectorOptions } from "db0";
 import type { NestedHooks } from "hookable";
 import type { ProxyServerOptions } from "httpxy";
-import type {
-  CacheOptions as OCacheOptions,
-  CachedEventHandlerOptions as OCacheEventHandlerOptions,
-  MemoryStorageOptions as OCacheMemoryStorageOptions,
-} from "ocache";
 import type { PresetName, PresetNameInput, PresetOptions } from "../presets/index.ts";
 import type { DeployOptions } from "../core/deploy.ts";
 import type { TSConfig } from "pkg-types";
-import type { BuiltinDriverName, BuiltinDriverOptions } from "unstorage";
 import type { ExternalsTraceOptions } from "nf3";
-import type { UnwasmPluginOptions } from "unwasm/plugin";
 import type { RunnerName, RunnerReloadOptions } from "env-runner";
+import type { UnwasmPluginOptions } from "unwasm/plugin";
 import type {
   EventHandlerFormat,
   NitroDevEventHandler,
@@ -30,6 +23,29 @@ import type { Nitro, NitroFrameworkInfo } from "./nitro.ts";
 import type { NitroOpenAPIConfig } from "./openapi.ts";
 export type { NitroOpenAPIConfig } from "./openapi.ts";
 import type { NitroPreset } from "./preset.ts";
+import type { KVMounts } from "./storage.ts";
+import type { NitroCacheConfig } from "./cache.ts";
+import type { DatabaseConnectionConfigs } from "./database.ts";
+export type {
+  BuiltinKVMount,
+  CustomKVMount,
+  KVMount,
+  KVMounts,
+  StorageMount,
+  StorageMounts,
+} from "./storage.ts";
+export type {
+  NitroCacheConfig,
+  NitroCacheDefaults,
+  NitroCacheDriver,
+  NitroCacheFunctionDefaults,
+  NitroCacheHandlerDefaults,
+} from "./cache.ts";
+export type {
+  DatabaseConnectionConfig,
+  DatabaseConnectionConfigs,
+  DatabaseConnectionName,
+} from "./database.ts";
 import type {
   BunConfig,
   NitroBuildPluginOption,
@@ -40,7 +56,6 @@ import type {
 import type { CommonJSOptions } from "./_bundler.ts";
 import type { RollupConfig } from "./build.ts";
 import type { NormalizedRouteRules, RouteRuleConfig } from "./route-rules.ts";
-import type { JsonValue, OptionalDepType, SerializableOptions } from "./_utils.ts";
 
 /**
  * Fully resolved Nitro options available on `nitro.options`.
@@ -1391,148 +1406,6 @@ export interface LegacyUnenvPreset {
   polyfill?: readonly string[];
   external?: readonly string[];
 }
-
-/** Driver name (module id or alias) of a driver that is not builtin. */
-type CustomDriverName = string & { _custom?: any };
-
-/**
- * Mount configuration for a builtin `unstorage` driver.
- *
- * Driver options are inferred from the `driver` name.
- */
-export type BuiltinKVMount = {
-  [Name in KVDriverName]: { driver: Name } & (Name extends keyof BuiltinDriverOptions
-    ? SerializableOptions<BuiltinDriverOptions[Name]>
-    : unknown);
-}[KVDriverName];
-
-/** Builtin driver names (none when `unstorage` is not installed). */
-type KVDriverName = OptionalDepType<BuiltinDriverName, never>;
-
-/** Mount configuration for a custom driver (module id or alias). */
-export type CustomKVMount = {
-  driver: CustomDriverName;
-  [option: string]: JsonValue;
-};
-
-export type KVMount = BuiltinKVMount | CustomKVMount;
-
-/**
- * KV mount configuration mapping mount points to driver options.
- *
- * Keys are mount-point paths; values specify the unstorage driver
- * and its options.
- *
- * @see https://nitro.build/config/storage#kv
- * @see https://nitro.build/docs/storage
- */
-export interface KVMounts {
-  [path: string]: KVMount;
-}
-
-/** @deprecated Use {@link KVMount}. */
-export type StorageMount = KVMount;
-
-/** @deprecated Use {@link KVMounts}. */
-export type StorageMounts = KVMounts;
-
-// Cache
-
-/** Cache storage driver. */
-export type NitroCacheDriver = "memory" | "fs" | "kv";
-
-/** Options shared by cached functions and cached handlers. */
-export type NitroCacheFunctionDefaults = Pick<
-  OCacheOptions,
-  "maxAge" | "swr" | "staleMaxAge" | "maxResolveTime" | "base"
->;
-
-/** Options that only apply to cached handlers and `cache` route rules. */
-export type NitroCacheHandlerDefaults = Pick<
-  OCacheEventHandlerOptions,
-  | "varies"
-  | "allowQuery"
-  | "allowCookies"
-  | "allowAuthorization"
-  | "sendCacheControl"
-  | "cacheStatusHeader"
-  | "maxBodySize"
->;
-
-/** Global default options for cached functions, cached handlers and `cache` route rules. */
-export interface NitroCacheDefaults extends NitroCacheFunctionDefaults, NitroCacheHandlerDefaults {}
-
-/**
- * Cache configuration.
- *
- * @see https://nitro.build/config/storage#cache
- */
-export interface NitroCacheConfig {
-  /**
-   * Cache storage driver.
-   *
-   * - `"memory"`: in-process LRU memory storage (not persisted across restarts).
-   * - `"fs"`: filesystem storage (Node.js compatible runtimes only).
-   * - `"kv"`: the Nitro [KV storage layer](https://nitro.build/docs/storage) (`useKV()`).
-   *
-   * Defaults to `"kv"` when a `cache` (or `cache:*` / `cache/*`) KV mount point is
-   * configured, and to `"memory"` otherwise.
-   */
-  driver?: NitroCacheDriver;
-
-  /** Options for the `memory` driver. */
-  memory?: Omit<OCacheMemoryStorageOptions, "sizeOf">;
-
-  /** Options for the `fs` driver. */
-  fs?: {
-    /**
-     * Directory to store cache entries in.
-     *
-     * Relative paths resolve against `rootDir` in development and prerendering, and against
-     * the working directory of the server process in production.
-     *
-     * Defaults to `.data/cache`.
-     */
-    dir?: string;
-  };
-
-  /**
-   * Global default options for every cached function, cached handler and `cache` route rule.
-   *
-   * Shared options (`maxAge`, `swr`, `staleMaxAge`, `maxResolveTime`, `base`) apply to all of
-   * them, handler-only options only apply to cached handlers and route rules.
-   * Per-cache options take precedence.
-   */
-  defaults?: NitroCacheDefaults;
-}
-
-// Database
-
-/** Logical database connection name. Defaults to `"default"`. */
-export type DatabaseConnectionName = "default" | (string & {});
-
-/**
- * Database connection configuration specifying a db0 connector and options.
- *
- * @see https://nitro.build/config/storage#database
- * @see https://nitro.build/docs/database
- */
-export type DatabaseConnectionConfig = [DatabaseConnectorName] extends [never]
-  ? { connector: string; options?: Record<string, JsonValue> }
-  : {
-      [Name in DatabaseConnectorName]: {
-        connector: Name;
-        options?: Name extends keyof ConnectorOptions
-          ? SerializableOptions<ConnectorOptions[Name]>
-          : Record<string, JsonValue>;
-      };
-    }[DatabaseConnectorName];
-
-/** Connector names (none when `db0` is not installed). */
-type DatabaseConnectorName = OptionalDepType<ConnectorName, never>;
-
-/** Map of {@link DatabaseConnectionName} to {@link DatabaseConnectionConfig}. */
-export type DatabaseConnectionConfigs = Record<DatabaseConnectionName, DatabaseConnectionConfig>;
 
 // Runtime config
 
