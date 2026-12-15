@@ -1,6 +1,6 @@
 # Refactoring Plan — Domain Ownership for `src/`
 
-Status: proposal. Stage 1–2 inventory complete (see "Verified findings").
+Status: completed (committed as e54d7f4).
 
 ## Goal
 
@@ -23,10 +23,11 @@ src/
 │   ├── nitro.ts         ← initNitroRouting, matchNitroRoute, dedupe (from src/routing.ts)
 │   └── rules.ts         (optional: route-rules helpers, if they diverge)
 ├── scanner/         # Filesystem scanning
-│   ├── scan.ts          ← scanHandlers, scanMiddleware, scanServerRoutes (from src/scan.ts)
+│   ├── handlers.ts      ← scanHandlers, scanMiddleware, scanServerRoutes (from src/scan.ts)
 │   ├── plugins.ts       ← syncScannedPlugins, scanPlugins (from src/scan.ts)
 │   ├── tasks.ts         ← syncScannedTasks, scanTasks (from src/scan.ts)
-│   ├── modules.ts       ← scanModules, scanAndSyncOptions (from src/scan.ts)
+│   ├── modules.ts       ← scanModules (from src/scan.ts)
+│   ├── sync.ts          ← scanAndSyncOptions (from src/scan.ts)
 │   └── _shared.ts       ← glob patterns, scanDir/scanFiles helpers (from src/scan.ts)
 ├── preview/         # Preview server
 │   └── preview.ts       ← src/preview.ts
@@ -111,9 +112,7 @@ targets keeps them type-only.
 
 ## Execution order (one commit per step)
 
-Status: steps 1–4 DONE (uncommitted). Remaining: step 5 verification pass,
-step 6 docs (partially done — `.agents/architecture.md`,
-`.agents/vite-dev.md` updated).
+Status: steps 1–6 DONE, committed as e54d7f4. Dist smoke-tested: builder/vite/rsbuild entries export correctly.
 
 1. **`routing.ts` → `src/routing/`** — DONE. `router.ts` (Router class +
    compileToString) and `nitro.ts` (initNitroRouting, matchNitroRoute,
@@ -133,11 +132,10 @@ step 6 docs (partially done — `.agents/architecture.md`,
    Note: `src/types/*` never imported `src/nitro.ts` directly (only
    `../deploy.ts` and `../routing/router.ts` type imports) — smaller
    surface than estimated.
-5. **Verify build output** — `pnpm build`, diff `dist/` chunk names vs.
-   baseline (`scripts/dist-diff.ts` exists — check if usable). Chunk
-   renames are acceptable only if no `package.json` export path breaks;
-   internal `_chunks/*` names may change.
-6. **Docs** — update `AGENTS.md` "Repository Structure", `.agents/architecture.md`.
+5. **Verify build output** — DONE. `pnpm build` succeeded, all `package.json`
+   exports, `bin`, `types`, and generated `.d.mts` declarations verified.
+6. **Docs** — DONE. Updated `AGENTS.md` "Repository Structure",
+   `.agents/architecture.md`, and `.agents/vite-dev.md`.
 
 ## Verification per step
 

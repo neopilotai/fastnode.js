@@ -21,8 +21,9 @@
 
 ## Entry Points
 
-- `src/builder.ts` — Main public API: `createNitro()`, `build()`, `createDevServer()`, `prerender()`, `copyPublicAssets()`, `prepare()`, `runTask()`, `listTasks()`
+- `src/builder.ts` — Main public API: `createNitro()`, `loadOptions()`, `build()`, `createDevServer()`, `startPreview()`, `deploy()`, `prerender()`, `copyPublicAssets()`, `prepare()`, `getBuildInfo()`, `runTask()`, `listTasks()`
 - `src/vite.ts` — Vite plugin export from `src/build/vite/plugin.ts`
+- `src/rsbuild.ts` — Rsbuild plugin export from `src/build/rsbuild/plugin.ts`
 
 ## Build System (`src/build/`)
 
