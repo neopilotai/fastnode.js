@@ -1,0 +1,134 @@
+# Architectural Refactoring & Modernization Plan: fastnode.js
+
+This document outlines the architectural critique, target directory structure, configuration audit, and phased execution roadmap to scale the repository's maintainability, test performance, and developer experience.
+
+---
+
+## 1. Context & Identified Problem Statements
+
+- **Application Type:** Universal Server Engine, Compiler & Runtime Framework (Nitro v3 / `fastnode.js`).
+- **Core Stacks:** Node.js `>=22.22.0`, TypeScript 7.x, `pnpm` workspaces, `h3`, `srvx`, `rou3`, `obuild` (Rolldown), `crossws`, `unenv`.
+- **Primary Bottlenecks:**
+  1. **Shared Mutable Test State:** Tests in `test/tests.ts` (46 KB monolith) mutate `test/fixture/` in-place and share `test/.tmp`, forcing serialized builder runs and breaking Windows CI.
+  2. **Flat Test Dumping Ground:** Over 115 test files reside flat in `test/unit/` with zero domain separation.
+  3. **Compiler vs. Runtime Isolation Leak:** `src/runtime/` (which executes on V8 edge isolates without Node.js) and `src/compiler/` share a single `tsconfig.json` without compile-time boundary enforcement.
+  4. **Fragile Regex Chunking:** `build.config.ts` relies on regexes matching internal path strings (`/src[/\\](build[/\\](plugins|virtual|\w+\.ts))/`), making directory refactoring hazardous to distribution bundles.
+  5. **Orphaned Export Stubs:** `package/exports/` contains tracked `.mjs` / `.d.mts` shims outside the primary `dist/` compilation lifecycle.
+
+---
+
+## 2. Target Directory Architecture
+
+```text
+fastnode.js/
+├── tsconfig.base.json              # Shared base compiler options
+├── tsconfig.json                   # Solution root linking project references
+│
+├── src/
+│   ├── index.ts                    # Canonical programmatic entry point
+│   ├── builder.ts                  # Public build facade
+│   ├── vite.ts & rsbuild.ts        # Bundler plugins
+│   │
+│   ├── cli/                        # Node.js CLI commands
+│   │   ├── commands/
+│   │   └── index.ts
+│   │
+│   ├── compiler/                   # Build engine (formerly src/build/)
+│   │   ├── bundlers/               # Adapters: rolldown, rollup, rspack, vite, unbundled
+│   │   ├── virtual/                # VFS templates (#nitro/virtual/*)
+│   │   ├── plugins/                # Compilation plugins (unenv, wasm, raw, externals)
+│   │   ├── assets/                 # Asset extraction and compression
+│   │   └── chunks.ts               # Semantic chunk grouping
+│   │
+│   ├── core/                       # Orchestration & Context
+│   │   ├── nitro.ts                # NitroContext lifecycle, VFS store, hooks
+│   │   ├── config/                 # Loaders (c12), defaults, resolvers
+│   │   ├── scanner/                # FS discovery (routes, middleware, plugins, tasks)
+│   │   └── routing/                # rou3 routing tree compilation & rule dispatch
+│   │
+│   ├── dev/                        # Dev Server & Watcher
+│   │   ├── worker/                 # Worker process lifecycle & env-runner bridge
+│   │   ├── error/                  # Dev overlay, hydration, auto-recovery
+│   │   └── server.ts               # H3 dev server & WebSocket proxy
+│   │
+│   ├── prerender/                  # Static generation & crawler
+│   ├── presets/                    # Deployment platform adapters
+│   │   ├── _shared/
+│   │   ├── aws/
+│   │   ├── cloudflare/
+│   │   ├── node/
+│   │   ├── vercel/
+│   │   └── ...
+│   │
+│   ├── runtime/                    # Pure Universal Runtime (Target-Agnostic, Zero Node Deps)
+│   │   ├── tsconfig.json           # Scoped WebWorker/DOM config (no @types/node)
+│   │   ├── app/
+│   │   ├── internal/               # Cache, Context, KV, Storage, Tasks
+│   │   ├── services/               # SSR and static assets
+│   │   └── entries/                # Platform entry wrappers
+│   │
+│   └── types/                      # Public & internal typings
+│       ├── config/                 # Deconstructed config typings (<300 LOC each)
+│       ├── hooks.ts
+│       └── index.ts
+│
+└── test/
+    ├── suites/                     # Deconstructed stateless test suites (from tests.ts)
+    │   ├── http.suite.ts
+    │   ├── storage.suite.ts
+    │   ├── tasks.suite.ts
+    │   └── websocket.suite.ts
+    ├── fixtures/
+    │   ├── base/                   # Read-only golden fixture
+    │   └── minimal/
+    ├── integration/                # Full preset build & execution tests
+    ├── e2e/                        # Bundler dev/preview tests
+    └── unit/                       # Partitioned unit tests
+        ├── cli/
+        ├── compiler/
+        ├── core/
+        ├── dev/
+        ├── presets/
+        ├── routing/
+        ├── runtime/
+        └── scanner/
+```
+
+---
+
+## 3. Step-by-Step Phased Migration Roadmap
+
+### Phase 0: Baseline Verification & Safety Gates
+- [x] Snapshot current bundle outputs and exports using `scripts/dist-diff.ts`. (patches in `.tmp/diff/`, `.tmp/diff.patch`)
+- [x] Document bundle size baselines and chunk distributions. (see `.agents/dist-baseline.md`, regenerate with `scripts/dist-sizes.ts`)
+- [x] Ensure `pnpm lint`, `pnpm stub`, and `pnpm typecheck` pass cleanly.
+
+### Phase 1: Test Suite Reorganization & Sandbox Isolation (Low Risk)
+- [ ] **Dynamic Temp Workspaces:** Refactor `test/fixture/` consumers to clone the fixture into isolated temporary directories (`test/.tmp/worker-${poolId}/`) per test worker.
+- [ ] **Deconstruct `test/tests.ts`:** Split the 46 KB test monolith into modular suites under `test/suites/` (`http.suite.ts`, `storage.suite.ts`, `tasks.suite.ts`, `websocket.suite.ts`).
+- [ ] **Group `test/unit/` Files:** Organize 115+ flat unit tests into domain subfolders (`test/unit/compiler/`, `test/unit/presets/`, `test/unit/runtime/`, `test/unit/dev/`, etc.).
+- [ ] Update `vitest.config.ts` to include `test/**/*.test.ts` without path regressions.
+- [ ] Verify test suite passes with `pnpm vitest run test/unit`.
+
+### Phase 2: Compiler/Runtime Boundary & Type Isolation (Low Risk)
+- [ ] Create `tsconfig.base.json` for repository-wide ESNext / strict settings.
+- [ ] Add `src/runtime/tsconfig.json` scoping `src/runtime/**/*` with `webworker` and `dom` lib, explicitly excluding `@types/node`.
+- [ ] Configure root `tsconfig.json` with TypeScript Project References linking compiler and runtime projects.
+- [ ] Add `import/no-restricted-paths` lint rules in `.oxlintrc.json` preventing `src/runtime/` from referencing `src/build/` or Node builtins.
+- [ ] Run `pnpm typecheck` to verify complete compile-time boundary integrity.
+
+### Phase 3: Domain Modularization & Monolithic File Cleanup (Medium Risk)
+- [ ] **Deconstruct `src/types/config.ts` (1,558 LOC):** Break into modular sub-files under `src/types/config/` (`server.ts`, `routing.ts`, `compiler.ts`, `storage.ts`) and re-export via `index.ts`.
+- [ ] **Centralize Environment Access:** Implement `getEngineEnv()` in `src/core/config/env.ts` to replace ad-hoc `process.env.NITRO_*` lookups across compiler, dev server, and test runners.
+- [ ] **Consolidate Export Shims:** Move `package/exports/*` stubs into `src/exports/` and compile them directly to `dist/exports/` via `build.config.ts`.
+- [ ] Run `node scripts/dist-diff.ts` to confirm 100% API and type compatibility.
+
+### Phase 4: Build System & Chunking Stabilization (Medium Risk)
+- [ ] Replace fragile directory path regexes in `build.config.ts` (`test: /src[/\\](build...)/`) with module-ID and entry-based chunking rules.
+- [ ] Formalize external dependencies categorization between bundled dependencies and peer dependencies.
+- [ ] Validate full matrix build: `pnpm build` across all builder targets (`rollup`, `rolldown`, `rspack`).
+
+### Phase 5: CI/CD Pipeline Modernization (High DX Impact)
+- [ ] Update `.github/workflows/ci.yml` to run `tests-rollup`, `tests-rolldown`, and `tests-rspack` in parallel matrix jobs leveraging Phase 1 sandboxed fixtures.
+- [ ] Re-enable `windows-latest` CI runners with isolated temp directories.
+- [ ] Add dedicated `typecheck:runtime` step to CI verifying runtime isolate boundaries on every pull request.
