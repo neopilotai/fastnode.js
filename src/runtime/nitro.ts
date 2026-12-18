@@ -2,6 +2,14 @@
 import type { NitroConfig } from "nitro/types";
 import { createSubRequest, type FetchContext } from "./internal/sub-request.ts";
 
+declare global {
+  var __nitro_builder__:
+    | {
+        fetch: (req: Request) => Promise<Response>;
+      }
+    | undefined;
+}
+
 export function defineConfig(config: Omit<NitroConfig, "rootDir">): Omit<NitroConfig, "rootDir"> {
   return config;
 }

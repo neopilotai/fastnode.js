@@ -81,3 +81,6 @@ test/fixture/functions
 
 CHANGELOG.md
 RELEASE_NOTES.md
+
+*.tsbuildinfo
+test/.tmp/

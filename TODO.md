@@ -111,11 +111,11 @@ fastnode.js/
 - [x] Verify test suite passes with `pnpm vitest run test/unit`. (122 files / 1361 tests pass; `node` + `nitro-dev` preset suites verified)
 
 ### Phase 2: Compiler/Runtime Boundary & Type Isolation (Low Risk)
-- [ ] Create `tsconfig.base.json` for repository-wide ESNext / strict settings.
-- [ ] Add `src/runtime/tsconfig.json` scoping `src/runtime/**/*` with `webworker` and `dom` lib, explicitly excluding `@types/node`.
-- [ ] Configure root `tsconfig.json` with TypeScript Project References linking compiler and runtime projects.
-- [ ] Add `import/no-restricted-paths` lint rules in `.oxlintrc.json` preventing `src/runtime/` from referencing `src/build/` or Node builtins.
-- [ ] Run `pnpm typecheck` to verify complete compile-time boundary integrity.
+- [x] Create `tsconfig.base.json` for repository-wide ESNext / strict settings.
+- [x] Add `src/runtime/tsconfig.json` scoping `src/runtime/**/*` with `webworker` and `dom` lib, explicitly excluding `@types/node` (checked via new `pnpm typecheck:runtime`).
+- [ ] Configure root `tsconfig.json` with TypeScript Project References linking compiler and runtime projects. (deferred — `tsc --noEmit` rejects references to `noEmit` projects; requires `tsc -b` + declaration emit for `src/runtime`, revisit in Phase 5)
+- [x] Add `import/no-restricted-paths` lint rules in `.oxlintrc.json` preventing `src/runtime/` from referencing `src/build/` or Node builtins. (implemented as `no-restricted-imports` override scoped to `src/runtime/**` with allowlist for Node-dependent runtime files: `_meta.ts`, `internal/context.ts`, `internal/cache-fs.ts`, `internal/polyfills/*`, `internal/error/_sourcemap.ts`)
+- [x] Run `pnpm typecheck` to verify complete compile-time boundary integrity. (`pnpm typecheck` + `pnpm typecheck:runtime` + `pnpm lint` all pass)
 
 ### Phase 3: Domain Modularization & Monolithic File Cleanup (Medium Risk)
 - [ ] **Deconstruct `src/types/config.ts` (1,558 LOC):** Break into modular sub-files under `src/types/config/` (`server.ts`, `routing.ts`, `compiler.ts`, `storage.ts`) and re-export via `index.ts`.

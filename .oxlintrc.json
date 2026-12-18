@@ -10,5 +10,32 @@
     "unicorn/no-empty-file": "off",
     "unicorn/no-invalid-fetch-options": "off",
     "unicorn/no-useless-spread": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/runtime/**"],
+      "excludeFiles": [
+        "src/runtime/_meta.ts",
+        "src/runtime/internal/context.ts",
+        "src/runtime/internal/cache-fs.ts",
+        "src/runtime/internal/polyfills/buffer.ts",
+        "src/runtime/internal/polyfills/process.ts",
+        "src/runtime/internal/polyfills/timers.ts",
+        "src/runtime/internal/error/_sourcemap.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(node:|(\\.\\./)+(build|cli|config|core|dev|prerender|presets|preview|routing|scanner|shims|utils)/|(\\.\\./)+(builder|vite|rsbuild)\\.ts)",
+                "message": "src/runtime must stay runtime-agnostic: no Node.js builtins or imports from other src/ domains (enforced by src/runtime/tsconfig.json and this rule)."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

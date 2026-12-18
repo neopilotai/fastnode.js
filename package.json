@@ -74,7 +74,8 @@
     "test:rollup": "NITRO_BUILDER=rollup pnpm vitest",
     "test:rspack": "NITRO_BUILDER=rspack pnpm vitest",
     "test:vite": "pnpm vitest run test/vite",
-    "typecheck": "tsc --noEmit --skipLibCheck"
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "typecheck:runtime": "tsc -p src/runtime/tsconfig.json"
   },
   "dependencies": {
     "crossws": "^0.4.17",

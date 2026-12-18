@@ -4,12 +4,6 @@ const nitroInstances: Nitro[] = ((globalThis as any).__nitro_instances__ ||= [])
 
 const globalKey = "__nitro_builder__";
 
-declare global {
-  var __nitro_builder__: {
-    fetch: (req: Request) => Promise<Response>;
-  };
-}
-
 export function registerNitroInstance(nitro: Nitro) {
   if (nitroInstances.includes(nitro)) {
     return;
