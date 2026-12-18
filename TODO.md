@@ -124,9 +124,9 @@ fastnode.js/
 - [x] Run `node scripts/dist-diff.ts` to confirm 100% API and type compatibility. (diff vs `nitro@3.0.261211-rc` shows only expected additions `dist/exports/*`, type-declaration reordering from the config split, and known post-release drift; `nitro/h3` + `nitro/*/types` resolution verified)
 
 ### Phase 4: Build System & Chunking Stabilization (Medium Risk)
-- [ ] Replace fragile directory path regexes in `build.config.ts` (`test: /src[/\\](build...)/`) with module-ID and entry-based chunking rules.
-- [ ] Formalize external dependencies categorization between bundled dependencies and peer dependencies.
-- [ ] Validate full matrix build: `pnpm build` across all builder targets (`rollup`, `rolldown`, `rspack`).
+- [x] Replace fragile directory path regexes in `build.config.ts` (`test: /src[/\\](build...)/`) with module-ID and entry-based chunking rules. (module ids normalized to project-relative paths via `modulePath()`/`inSrc()`/`allModulesIn()`; code-splitting group `test`s are now functions; chunk names unchanged — verified via `pnpm build` + node preset suite)
+- [x] Formalize external dependencies categorization between bundled dependencies and peer dependencies. (`selfExternals`, `dependencyExternals`, `optionalDeps`, `typeOnlyExternals`, `builderExternals`, `specialExternals` — same set and order as before)
+- [x] Validate full matrix build: `pnpm build` across all builder targets (`rollup`, `rolldown`, `rspack`). (`pnpm build` clean — 3.67 MB; `test/presets/node.test.ts` 100 tests pass under `NITRO_BUILDER=rolldown|rollup|rspack`)
 
 ### Phase 5: CI/CD Pipeline Modernization (High DX Impact)
 - [ ] Update `.github/workflows/ci.yml` to run `tests-rollup`, `tests-rolldown`, and `tests-rspack` in parallel matrix jobs leveraging Phase 1 sandboxed fixtures.

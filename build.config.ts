@@ -3,7 +3,7 @@ import { defineBuildConfig } from "obuild/config";
 import { copyFile, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { resolveModulePath } from "exsolve";
-import { dirname, join } from "pathe";
+import { dirname, join, normalize, relative } from "pathe";
 import type { CodeSplittingOptions } from "rolldown";
 import { glob } from "tinyglobby";
 import { rewriteSelfImports } from "./scripts/_dts-self-imports.ts";
@@ -31,6 +31,37 @@ const optionalTypeDeps = [
 ];
 
 const pkg = await import("./package.json", { with: { type: "json" } }).then((r) => r.default || r);
+
+const projectRoot = fileURLToPath(new URL(".", import.meta.url));
+
+// Module ids are absolute paths; normalize them to project-relative posix paths so chunk
+// rules match `src/` areas instead of fragile regular expressions.
+function modulePath(id: string): string {
+  return normalize(relative(projectRoot, id));
+}
+const inSrc = (id: string, prefix: string) => modulePath(id).startsWith(`src/${prefix}`);
+const allModulesIn = (moduleIds: string[], prefixes: string[]) =>
+  moduleIds.every((id) => prefixes.some((prefix) => inSrc(id, prefix)));
+
+// External specifiers grouped by why they stay external (applied in `rolldownConfig`)
+const selfExternals = [
+  "nitro",
+  ...Object.keys(pkg.exports || {}).map((key) => key.replace(/^./, "nitro")),
+];
+// Regular runtime dependencies declared in package.json `dependencies`
+const dependencyExternals = Object.keys(pkg.dependencies || {});
+// Type-only dependencies referenced from the public `.d.mts` (never imported at runtime)
+const typeOnlyExternals = [
+  "typescript",
+  "firebase-functions",
+  "@scalar/api-reference",
+  "cloudflare:workers",
+  "@cloudflare/workers-types",
+];
+// Builder integrations resolved from the user project
+const builderExternals = ["@rsbuild/core", "@rspack/core", "@farmfe/core", "webpack", "unloader"];
+// Special cases: CJS `.d.ts` that rolldown-plugin-dts cannot bundle, zod subpath types
+const specialExternals: (string | RegExp)[] = ["webpack-virtual-modules", /^zod(\/|$)/];
 
 export default defineBuildConfig({
   entries: [
@@ -124,33 +155,30 @@ export default defineBuildConfig({
 
       config.external ??= [];
       (config.external as (string | RegExp)[]).push(
-        "nitro",
-        ...Object.keys(pkg.exports || {}).map((key) => key.replace(/^./, "nitro")),
-        ...Object.keys(pkg.dependencies),
+        ...selfExternals,
+        ...dependencyExternals,
         ...optionalDeps,
-        "typescript",
-        "firebase-functions",
-        "@scalar/api-reference",
-        "cloudflare:workers",
-        "@cloudflare/workers-types",
-        "@rsbuild/core",
-        // unplugin deps
-        "@rspack/core",
-        "@farmfe/core",
-        "webpack",
-        "unloader",
-        // CommonJS `.d.ts` modules that rolldown-plugin-dts cannot bundle
-        "webpack-virtual-modules",
-        /^zod(\/|$)/
+        ...typeOnlyExternals,
+        ...builderExternals,
+        ...specialExternals
       );
     },
     rolldownOutput(config) {
       (config.codeSplitting as CodeSplittingOptions).groups?.unshift(
         {
-          test: /src[/\\]build[/\\](plugins|virtual|\w+\.ts)/,
+          // Build plugins, virtual templates and top-level `src/build/*.ts` files
+          test: (id) => {
+            const path = modulePath(id);
+            const buildFile = path.startsWith("src/build/") ? path.slice("src/build/".length) : "";
+            return (
+              path.startsWith("src/build/plugins/") ||
+              path.startsWith("src/build/virtual/") ||
+              (buildFile !== "" && !buildFile.includes("/") && buildFile.endsWith(".ts"))
+            );
+          },
           name: "_build/common",
         },
-        { test: /src[/\\](utils)[/\\]/, name: "_chunks/utils" }
+        { test: (id) => inSrc(id, "utils/"), name: "_chunks/utils" }
       );
       config.chunkFileNames = (chunk) => {
         if (chunk.name.startsWith("_")) {
@@ -163,30 +191,28 @@ export default defineBuildConfig({
         if (libChunk) {
           return libChunk;
         }
-        if (chunk.moduleIds.every((id) => /src[/\\]cli[/\\]/.test(id))) {
+        if (allModulesIn(chunk.moduleIds, ["cli/"])) {
           return `cli/_chunks/[name].mjs`;
         }
-        if (chunk.moduleIds.every((id) => /build[/\\]vite[/\\]/.test(id))) {
+        if (allModulesIn(chunk.moduleIds, ["build/vite/"])) {
           return `_build/vite.[name].mjs`;
         }
-        if (chunk.moduleIds.every((id) => /build[/\\]rolldown[/\\]/.test(id))) {
+        if (allModulesIn(chunk.moduleIds, ["build/rolldown/"])) {
           return `_build/rolldown.mjs`;
         }
-        if (chunk.moduleIds.every((id) => /build[/\\]rollup[/\\]|build[/\\]plugins/.test(id))) {
+        if (allModulesIn(chunk.moduleIds, ["build/rollup/", "build/plugins/"])) {
           return `_build/rollup.mjs`;
         }
-        if (chunk.moduleIds.every((id) => /src[/\\]dev[/\\]|src[/\\]runtime/.test(id))) {
+        if (allModulesIn(chunk.moduleIds, ["dev/", "runtime/"])) {
           return `_dev.mjs`;
         }
-        if (chunk.moduleIds.every((id) => /src[/\\]presets/.test(id))) {
+        if (allModulesIn(chunk.moduleIds, ["presets/"])) {
           return `_presets.mjs`;
         }
-        if (
-          chunk.moduleIds.every((id) => /src[/\\]build[/\\]|src[/\\]presets|src[/\\]utils/.test(id))
-        ) {
+        if (allModulesIn(chunk.moduleIds, ["build/", "presets/", "utils/"])) {
           return `_build/shared.mjs`;
         }
-        if (chunk.moduleIds.every((id) => /src[/\\](runner|dev|runtime)/.test(id))) {
+        if (allModulesIn(chunk.moduleIds, ["runner/", "dev/", "runtime/"])) {
           return `_chunks/dev.mjs`;
         }
         return "_chunks/nitro.mjs";
