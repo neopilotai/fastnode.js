@@ -22,7 +22,7 @@ This document outlines the architectural critique, target directory structure, c
 ```text
 fastnode.js/
 ├── tsconfig.base.json              # Shared base compiler options
-├── tsconfig.json                   # Solution root linking project references
+├── tsconfig.json                   # Repo-wide check config (extends tsconfig.base.json)
 │
 ├── src/
 │   ├── index.ts                    # Canonical programmatic entry point
@@ -113,7 +113,7 @@ fastnode.js/
 ### Phase 2: Compiler/Runtime Boundary & Type Isolation (Low Risk)
 - [x] Create `tsconfig.base.json` for repository-wide ESNext / strict settings.
 - [x] Add `src/runtime/tsconfig.json` scoping `src/runtime/**/*` with `webworker` and `dom` lib, explicitly excluding `@types/node` (checked via new `pnpm typecheck:runtime`).
-- [ ] Configure root `tsconfig.json` with TypeScript Project References linking compiler and runtime projects. (deferred — `tsc --noEmit` rejects references to `noEmit` projects; requires `tsc -b` + declaration emit for `src/runtime`, revisit in Phase 5)
+- [ ] Configure root `tsconfig.json` with TypeScript Project References linking compiler and runtime projects. (**won't fix** — investigated in Phase 5 follow-up: references require the referenced project to emit declarations (`composite`), but `nitro/types` resolves to `src/types` sources under `pnpm build --stub`, cascading TS6307 errors across ~236 files (presets/types/utils). Under stub, `tsc --noEmit` also redirects runtime imports to missing `.tsbuild` declaration outputs (`disableSourceOfProjectReferenceRedirect` is not honored by the TS 7 native preview). The boundary is instead enforced by the scoped `src/runtime/tsconfig.json` + `pnpm typecheck:runtime` and the `no-restricted-imports` oxlint override)
 - [x] Add `import/no-restricted-paths` lint rules in `.oxlintrc.json` preventing `src/runtime/` from referencing `src/build/` or Node builtins. (implemented as `no-restricted-imports` override scoped to `src/runtime/**` with allowlist for Node-dependent runtime files: `_meta.ts`, `internal/context.ts`, `internal/cache-fs.ts`, `internal/polyfills/*`, `internal/error/_sourcemap.ts`)
 - [x] Run `pnpm typecheck` to verify complete compile-time boundary integrity. (`pnpm typecheck` + `pnpm typecheck:runtime` + `pnpm lint` all pass)
 
