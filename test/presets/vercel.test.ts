@@ -6,7 +6,7 @@ import { joinURL } from "ufo";
 import { routeToRegExp } from "rou3";
 import { describe, expect, it, vi, beforeAll, afterAll } from "vitest";
 import { isBun } from "std-env";
-import { setupTest, testNitro, fixtureDir } from "../tests.ts";
+import { setupTest, testNitro } from "../tests.ts";
 import { toFetchHandler } from "srvx/node";
 
 const presetFixturesDir = resolve(import.meta.dirname, "fixtures");
@@ -1249,14 +1249,14 @@ describe("nitro:preset:vercel:bun", async () => {
 });
 
 describe.skip("nitro:preset:vercel:bun-verceljson", async () => {
-  const vercelJsonPath = join(fixtureDir, "vercel.json");
-
   const ctx = await setupTest("vercel", {
     outDirSuffix: "-bun-verceljson",
     config: {
       preset: "vercel",
     },
   });
+
+  const vercelJsonPath = join(ctx.rootDir, "vercel.json");
 
   beforeAll(async () => {
     // Need to make sure vercel.json is created before setupTest is called

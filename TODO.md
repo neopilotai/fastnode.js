@@ -104,11 +104,11 @@ fastnode.js/
 - [x] Ensure `pnpm lint`, `pnpm stub`, and `pnpm typecheck` pass cleanly.
 
 ### Phase 1: Test Suite Reorganization & Sandbox Isolation (Low Risk)
-- [ ] **Dynamic Temp Workspaces:** Refactor `test/fixture/` consumers to clone the fixture into isolated temporary directories (`test/.tmp/worker-${poolId}/`) per test worker.
-- [ ] **Deconstruct `test/tests.ts`:** Split the 46 KB test monolith into modular suites under `test/suites/` (`http.suite.ts`, `storage.suite.ts`, `tasks.suite.ts`, `websocket.suite.ts`).
-- [ ] **Group `test/unit/` Files:** Organize 115+ flat unit tests into domain subfolders (`test/unit/compiler/`, `test/unit/presets/`, `test/unit/runtime/`, `test/unit/dev/`, etc.).
-- [ ] Update `vitest.config.ts` to include `test/**/*.test.ts` without path regressions.
-- [ ] Verify test suite passes with `pnpm vitest run test/unit`.
+- [x] **Dynamic Temp Workspaces:** Refactor `test/fixture/` consumers to clone the fixture into isolated temporary directories (`test/.tmp/worker-${poolId}/`) per test worker. (`test/_fixture.ts` `cloneFixtureDir`/`workerTmpDir`; used by `setupTest`, `cloudflare-dev.test.ts`, vercel `vercel.json` writer)
+- [x] **Deconstruct `test/tests.ts`:** Split the 46 KB test monolith into modular suites under `test/suites/` (`http.suite.ts`, `routing.suite.ts`, `static.suite.ts`, `compat.suite.ts`, `storage.suite.ts`, `runtime.suite.ts`, `errors.suite.ts`).
+- [x] **Group `test/unit/` Files:** Organize 115+ flat unit tests into domain subfolders (`test/unit/cli/`, `compiler/`, `config/`, `core/`, `dev/`, `presets/`, `prerender/`, `routing/`, `runtime/`, `scanner/`, `scripts/`, `utils/`).
+- [x] Update `vitest.config.ts` to include `test/**/*.test.ts` without path regressions. (already recursive — no change needed)
+- [x] Verify test suite passes with `pnpm vitest run test/unit`. (122 files / 1361 tests pass; `node` + `nitro-dev` preset suites verified)
 
 ### Phase 2: Compiler/Runtime Boundary & Type Isolation (Low Risk)
 - [ ] Create `tsconfig.base.json` for repository-wide ESNext / strict settings.

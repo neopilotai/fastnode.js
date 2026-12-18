@@ -7,12 +7,15 @@ import type { NitroConfig } from "nitro/types";
 import { Miniflare } from "miniflare";
 import { resolve } from "pathe";
 import { isWindows } from "std-env";
+import { cloneFixtureDir } from "../_fixture.ts";
 
 const { createServer, createBuilder } = (await import(
   process.env.NITRO_VITE_PKG || "vite"
 )) as typeof import("vite");
 
-const rootDir = fileURLToPath(new URL("../fixture/cloudflare-dev", import.meta.url));
+// This suite edits fixture files in place, so it runs against a per-worker clone
+const fixtureClone = await cloneFixtureDir(fileURLToPath(new URL("../fixture", import.meta.url)));
+const rootDir = resolve(fixtureClone, "cloudflare-dev");
 
 // Dev reloads (a full rebuild with Rollup) can take longer than the default 1s poll timeout on CI
 const reloadPoll = { timeout: 10_000 };
