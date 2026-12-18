@@ -36,6 +36,7 @@ import { resolveUnenv } from "./resolvers/unenv.ts";
 import { resolveBuilder } from "./resolvers/builder.ts";
 import { resolveServicesOptions } from "./resolvers/services.ts";
 import { resolveTracingChannelOptions } from "./resolvers/tracing.ts";
+import { getEngineEnv } from "./env.ts";
 
 const configResolvers = [
   resolveCompatibilityOptions,
@@ -85,15 +86,15 @@ async function _loadUserConfig(
   let compatibilityDate: CompatibilityDateSpec | undefined =
     configOverrides.compatibilityDate ||
     opts.compatibilityDate ||
-    ((process.env.NITRO_COMPATIBILITY_DATE ||
-      process.env.SERVER_COMPATIBILITY_DATE ||
-      process.env.COMPATIBILITY_DATE) as CompatibilityDateSpec);
+    ((getEngineEnv().NITRO_COMPATIBILITY_DATE ||
+      getEngineEnv().SERVER_COMPATIBILITY_DATE ||
+      getEngineEnv().COMPATIBILITY_DATE) as CompatibilityDateSpec);
 
   // Preset resolver
   const { resolvePreset } = await import("../presets/index.ts");
 
   // prettier-ignore
-  let preset: string | undefined = (configOverrides.preset as string) || process.env.NITRO_PRESET || process.env.SERVER_PRESET;
+  let preset: string | undefined = (configOverrides.preset as string) || getEngineEnv().NITRO_PRESET || getEngineEnv().SERVER_PRESET;
 
   // Inline `defaultPreset` object resolved during auto-detection (injected via `resolve`)
   let inlineDefaultPreset: (NitroConfig & { _meta?: NitroPresetMeta }) | undefined;

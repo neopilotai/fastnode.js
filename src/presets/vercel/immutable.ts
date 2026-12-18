@@ -4,6 +4,7 @@ import { joinURL, withLeadingSlash } from "ufo";
 import { provider } from "std-env";
 import type { Nitro } from "nitro/types";
 import { writeFile } from "../_utils/fs.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 // Immutable Static Files
 //
@@ -40,7 +41,7 @@ export function setupImmutableStaticFiles(nitro: Nitro) {
     return;
   }
 
-  if (provider === "vercel" && !process.env.VERCEL_IMMUTABLE_STATIC_FILES_ENABLED) {
+  if (provider === "vercel" && !getEngineEnv().VERCEL_IMMUTABLE_STATIC_FILES_ENABLED) {
     nitro.options.vercel.immutableStaticFiles = false;
     nitro.logger
       .withTag("vercel")
@@ -116,7 +117,7 @@ export function immutableDir(nitro: Nitro) {
   return normalizeBuildAssetsDir(
     joinURL(
       "_vercel/immutable",
-      process.env.VERCEL_HASH_SALT || "",
+      getEngineEnv().VERCEL_HASH_SALT || "",
       nitro.options.framework.name || ""
     )
   );

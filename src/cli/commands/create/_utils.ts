@@ -3,6 +3,7 @@ import { packageManagers } from "nypm";
 import type { PackageManagerName } from "nypm";
 import { relative } from "pathe";
 import { findNearestFile, findWorkspaceDir } from "pkg-types";
+import { getEngineEnv } from "../../../config/env.ts";
 
 export const pmNames = packageManagers.map((pm) => pm.name);
 
@@ -36,7 +37,9 @@ export async function isInsideRepo(dir: string): Promise<boolean> {
 }
 
 export function detectPackageManager(): PackageManagerName | undefined {
-  const name = process.env.npm_config_user_agent?.split("/")[0] as PackageManagerName | undefined;
+  const name = getEngineEnv().npm_config_user_agent?.split("/")[0] as
+    | PackageManagerName
+    | undefined;
   return name && pmNames.includes(name) ? name : undefined;
 }
 

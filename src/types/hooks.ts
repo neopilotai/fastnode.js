@@ -1,5 +1,5 @@
 import type { EnvRunnerData, EnvRunnerPluginOption } from "env-runner";
-import type { NitroConfig } from "./config.ts";
+import type { NitroConfig } from "./config/index.ts";
 import type { Nitro } from "./nitro.ts";
 import type { PrerenderRoute } from "./prerender.ts";
 import type { NitroBuildConfig, RollupConfig } from "./build.ts";

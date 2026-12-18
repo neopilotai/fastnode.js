@@ -15,6 +15,7 @@ import {
 } from "./schedules.ts";
 
 import type { VercelFunctionTrigger, VercelSchedule } from "./types.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 /** Dev-only route that `vercel dev` fetches to register the schedules with its broker. */
 const DEV_MANIFEST_ROUTE = "/_vercel/dev-manifest";
@@ -58,7 +59,7 @@ export async function vercelDevModule(nitro: Nitro) {
  * broker then owns task scheduling instead of the in-process scheduler.
  */
 export function setupVercelSchedulesDev(nitro: Nitro) {
-  if (!process.env.VERCEL_SCHEDULE_DEV_API_VERSION) {
+  if (!getEngineEnv().VERCEL_SCHEDULE_DEV_API_VERSION) {
     return;
   }
 

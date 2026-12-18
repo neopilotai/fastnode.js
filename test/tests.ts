@@ -25,6 +25,7 @@ import { routingSuite } from "./suites/routing.suite.ts";
 import { runtimeSuite } from "./suites/runtime.suite.ts";
 import { staticSuite } from "./suites/static.suite.ts";
 import { storageSuite } from "./suites/storage.suite.ts";
+import { getEngineEnv } from "../src/config/env.ts";
 
 export interface Context {
   preset: string;
@@ -58,7 +59,7 @@ export const getPresetTmpDir = (preset: string) => {
     return workerTmpDir(preset);
   }
 
-  return resolve(process.env.NITRO_TEST_TMP_DIR || join(tmpdir(), "nitro-tests"), preset);
+  return resolve(getEngineEnv().NITRO_TEST_TMP_DIR || join(tmpdir(), "nitro-tests"), preset);
 };
 
 export async function setupTest(
@@ -109,7 +110,7 @@ export async function setupTest(
 
   // Set environment variables for process compatible presets
   for (const [name, value] of Object.entries(ctx.env)) {
-    process.env[name] = value;
+    getEngineEnv()[name] = value;
   }
 
   const config = defu(opts.config, {

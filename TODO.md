@@ -118,10 +118,10 @@ fastnode.js/
 - [x] Run `pnpm typecheck` to verify complete compile-time boundary integrity. (`pnpm typecheck` + `pnpm typecheck:runtime` + `pnpm lint` all pass)
 
 ### Phase 3: Domain Modularization & Monolithic File Cleanup (Medium Risk)
-- [ ] **Deconstruct `src/types/config.ts` (1,558 LOC):** Break into modular sub-files under `src/types/config/` (`server.ts`, `routing.ts`, `compiler.ts`, `storage.ts`) and re-export via `index.ts`.
-- [ ] **Centralize Environment Access:** Implement `getEngineEnv()` in `src/core/config/env.ts` to replace ad-hoc `process.env.NITRO_*` lookups across compiler, dev server, and test runners.
-- [ ] **Consolidate Export Shims:** Move `package/exports/*` stubs into `src/exports/` and compile them directly to `dist/exports/` via `build.config.ts`.
-- [ ] Run `node scripts/dist-diff.ts` to confirm 100% API and type compatibility.
+- [x] **Deconstruct `src/types/config.ts` (1,558 LOC):** Split into `src/types/config/` — `core.ts`, `features.ts`, `dev.ts`, `routing.ts`, `compiler.ts`, `advanced.ts` (section interfaces `Nitro*Options`), `shared.ts` (asset/compress/service/runtime-config types), `nitro-config.ts` (`NitroConfig`, `NitroConfigLayer`, `LoadConfigOptions`), re-exported via `index.ts` (`NitroOptions` extends all section interfaces — public API unchanged, verified via `dist/types/index.d.mts`).
+- [x] **Centralize Environment Access:** `getEngineEnv()` in `src/config/env.ts` (config domain; `src/core/config/` does not exist) replaces `process.env` reads across build/compiler (`src/build/**`), dev server, preview, CLI create, presets (build-time files only — preset `runtime/` code and generated code strings untouched), and test runners (`test/tests.ts`, `test/_fixture.ts`, `vitest.config.ts`).
+- [x] **Consolidate Export Shims:** `package/exports/*` moved to `src/exports/`, compiled to `dist/exports/` via a `transform` entry in `build.config.ts` (works in stub mode as symlinks); `package.json` exports repointed. `package/tsconfig.json` remains (published `./tsconfig` export, not a stub).
+- [x] Run `node scripts/dist-diff.ts` to confirm 100% API and type compatibility. (diff vs `nitro@3.0.261211-rc` shows only expected additions `dist/exports/*`, type-declaration reordering from the config split, and known post-release drift; `nitro/h3` + `nitro/*/types` resolution verified)
 
 ### Phase 4: Build System & Chunking Stabilization (Medium Risk)
 - [ ] Replace fragile directory path regexes in `build.config.ts` (`test: /src[/\\](build...)/`) with module-ID and entry-based chunking rules.

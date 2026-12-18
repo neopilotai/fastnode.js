@@ -1,7 +1,7 @@
 import type { ConsolaInstance } from "./_consola.ts";
 import type { Hookable } from "./_hookable.ts";
 import type { PresetName, PresetOptions } from "../presets/index.ts";
-import type { NitroConfig, NitroOptions } from "./config.ts";
+import type { NitroConfig, NitroOptions } from "./config/index.ts";
 import type { NitroEventHandler } from "./handler.ts";
 import type { NitroHooks } from "./hooks.ts";
 import type { PrerenderRoute } from "./prerender.ts";

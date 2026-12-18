@@ -3,6 +3,7 @@ import type { WranglerConfig } from "./types.ts";
 import { join } from "pathe";
 import { presetsDir } from "#nitro/meta";
 import { readWranglerConfig } from "./utils.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 // Named exports of the server entry (e.g. Durable Objects) are Worker exports
 export function setupEntryExports(nitro: Nitro, opts: { durableObject?: boolean } = {}) {
@@ -43,7 +44,7 @@ const _durableRuntime = JSON.stringify(join(presetsDir, "cloudflare/runtime/_dur
 async function _declaresDurableObject(nitro: Nitro): Promise<boolean> {
   const { config = {} } = await readWranglerConfig(nitro).catch(() => ({ config: undefined }));
   const inlineConfig = nitro.options.cloudflare?.wrangler || {};
-  const envName = nitro.options.cloudflare?.wranglerEnv ?? process.env.CLOUDFLARE_ENV;
+  const envName = nitro.options.cloudflare?.wranglerEnv ?? getEngineEnv().CLOUDFLARE_ENV;
   // A `script_name` of the Worker itself is a local binding, as in `wrangler dev`
   const workerName = _workerName(inlineConfig, envName) ?? _workerName(config, envName);
   return [config, inlineConfig].some((source: WranglerConfig) => {

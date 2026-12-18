@@ -25,6 +25,7 @@ import {
   nitroEnvAliases,
   useNitro,
 } from "./_plugin-utils.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 export function nitroInit(ctx: NitroPluginContext): VitePlugin {
   return {
@@ -129,7 +130,7 @@ async function setupNitroContext(
       dotenv: { fileName: dotenvFileNames },
       ...(viteBase && {
         c12: {
-          defaults: { ...NitroDefaults, baseURL: process.env.NITRO_APP_BASE_URL || viteBase },
+          defaults: { ...NitroDefaults, baseURL: getEngineEnv().NITRO_APP_BASE_URL || viteBase },
         },
       }),
     }));

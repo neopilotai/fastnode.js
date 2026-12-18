@@ -13,13 +13,14 @@ import {
 } from "./utils.ts";
 
 export type { NetlifyOptions as PresetOptions } from "./types.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 // Netlify functions
 const netlify = defineNitroPreset(
   {
     entry: "./netlify/runtime/netlify",
     manifest: {
-      deploymentId: process.env.DEPLOY_ID,
+      deploymentId: getEngineEnv().DEPLOY_ID,
     },
     output: {
       dir: "{{ rootDir }}/.netlify/v1/functions",
@@ -61,7 +62,7 @@ const netlifyEdge = defineNitroPreset(
     extends: "base-worker",
     entry: "./netlify/runtime/netlify-edge",
     manifest: {
-      deploymentId: process.env.DEPLOY_ID,
+      deploymentId: getEngineEnv().DEPLOY_ID,
     },
     exportConditions: ["deno"],
     output: {
@@ -106,7 +107,7 @@ const netlifyStatic = defineNitroPreset(
   {
     extends: "static",
     manifest: {
-      deploymentId: process.env.DEPLOY_ID,
+      deploymentId: getEngineEnv().DEPLOY_ID,
     },
     output: {
       dir: "{{ rootDir }}/dist",

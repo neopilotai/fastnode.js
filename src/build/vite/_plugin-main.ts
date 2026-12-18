@@ -4,6 +4,7 @@ import { resolve } from "pathe";
 import { buildEnvironments } from "./prod.ts";
 import { SERVICE_MANIFEST_FILE } from "./services.ts";
 import { debug, stringAliases, useNitro } from "./_plugin-utils.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 export function nitroMain(ctx: NitroPluginContext): VitePlugin {
   return {
@@ -46,7 +47,7 @@ export function nitroMain(ctx: NitroPluginContext): VitePlugin {
         },
         server: {
           port:
-            Number.parseInt(process.env.PORT || "") ||
+            Number.parseInt(getEngineEnv().PORT || "") ||
             (userConfig.server?.port ?? useNitro(ctx).options.devServer?.port ?? 3000),
           // #3673, disable Vite's `cors` by default as Nitro handles all requests
           ...(userConfig.server?.cors === undefined && { cors: false }),

@@ -6,12 +6,13 @@ import { isBun } from "std-env";
 import { assertBunRuntime } from "../../build/bun/_runtime.ts";
 import { resolveRolldown } from "../../build/rolldown/_import.ts";
 import { ensureDep, isDepInstalled, missingDepError } from "../../utils/dep.ts";
+import { getEngineEnv } from "../env.ts";
 
 const VALID_BUILDERS = ["rolldown", "rollup", "rspack", "vite", "bun"] as const;
 
 export async function resolveBuilder(options: NitroOptions) {
   // NITRO_BUILDER environment variable
-  options.builder ??= process.env.NITRO_BUILDER as any;
+  options.builder ??= getEngineEnv().NITRO_BUILDER as any;
 
   // `NITRO_BUILDER=false` (also when forwarded from a config)
   if ((options.builder as unknown) === "false") {

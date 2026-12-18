@@ -7,6 +7,7 @@ import { resolveModulePath } from "exsolve";
 import { basename, dirname, join, resolve } from "pathe";
 import { proxyFetch, proxyUpgrade, type ProxyUpgradeOptions } from "httpxy";
 import { prettyPath } from "../utils/fs.ts";
+import { getEngineEnv } from "../config/env.ts";
 import { getBuildInfo } from "../build/info.ts";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
@@ -171,7 +172,7 @@ async function runPreviewCommand(opts: {
     stdio: "inherit",
     cwd: opts.cwd,
     env: {
-      ...process.env,
+      ...getEngineEnv(),
       ...Object.fromEntries(opts.env ?? []),
       PORT: String(randomPort),
     },
@@ -254,8 +255,8 @@ async function resolveWranglerBin(rootDir: string): Promise<string | undefined> 
 
 function setUnsetEnv(entries: [string, string][]) {
   for (const [key, val] of entries) {
-    if (!process.env[key]) {
-      process.env[key] = val;
+    if (!getEngineEnv()[key]) {
+      getEngineEnv()[key] = val;
     }
   }
 }

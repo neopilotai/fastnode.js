@@ -15,8 +15,9 @@ import { defu } from "defu";
 import type { Nitro, NitroConfig } from "nitro/types";
 import { resolveServices } from "../../config/resolvers/services.ts";
 import { importVite, viteImportOptions } from "./_import.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
-const debug = process.env.NITRO_DEBUG
+const debug = getEngineEnv().NITRO_DEBUG
   ? (...args: any[]) => console.log("[nitro]", ...args)
   : () => {};
 

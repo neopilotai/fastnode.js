@@ -30,6 +30,7 @@ import { shutdownRunner } from "./shutdown.ts";
 import { createWorkerWebSocketProxy } from "./_proxy.ts";
 import { webSocketPlugin } from "./_ws.ts";
 import { writeDevBuildInfo } from "../build/info.ts";
+import { getEngineEnv } from "../config/env.ts";
 
 export interface NitroDevServer {
   fetch: (req: Request) => Response | Promise<Response>;
@@ -310,7 +311,7 @@ class DevServer extends NitroDevApp implements NitroDevServer, RunnerRPCHooks {
       await this.#shutdownWorker();
     }
     const runnerName = (this.nitro.options.devServer.runner ||
-      process.env.NITRO_DEV_RUNNER ||
+      getEngineEnv().NITRO_DEV_RUNNER ||
       "node-worker") as RunnerName;
     this.#runnerName = runnerName;
     const runner = await loadRunner(runnerName, {

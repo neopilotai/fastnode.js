@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "pathe";
 import { withoutTrailingSlash } from "ufo";
 import { isLocalDevRequest } from "./_request.ts";
+import { getEngineEnv } from "../config/env.ts";
 
 /**
  * Chrome DevTools project settings endpoint, used for automatic workspace folders.
@@ -52,7 +53,7 @@ async function getWorkspaceUUID(nitro: Nitro): Promise<string> {
 // Chrome running on Windows can only mount WSL and Docker Desktop folders through their UNC paths.
 function toDevToolsPath(path: string): string {
   const distro =
-    process.env.WSL_DISTRO_NAME || (process.env.DOCKER_DESKTOP ? "docker-desktop-data" : "");
+    getEngineEnv().WSL_DISTRO_NAME || (getEngineEnv().DOCKER_DESKTOP ? "docker-desktop-data" : "");
   if (distro && path.startsWith("/")) {
     return `\\\\wsl.localhost\\${distro}${path.replaceAll("/", "\\")}`;
   }

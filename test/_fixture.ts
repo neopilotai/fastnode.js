@@ -1,8 +1,9 @@
 import { cp, readdir, readlink, rm, symlink } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "pathe";
 import { fileURLToPath } from "node:url";
+import { getEngineEnv } from "../src/config/env.ts";
 
-const workerId = process.env.VITEST_POOL_ID || process.env.VITEST_WORKER_ID || "0";
+const workerId = getEngineEnv().VITEST_POOL_ID || getEngineEnv().VITEST_WORKER_ID || "0";
 
 // Generated artifacts that are never worth cloning
 const EXCLUDED_DIRS = new Set([

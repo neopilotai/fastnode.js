@@ -3,6 +3,7 @@ import { presetsDir } from "#nitro/meta";
 import { join } from "pathe";
 import { joinURL, withoutLeadingSlash } from "ufo";
 import { hash } from "../../utils/hash.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 import type { VercelSchedule, VercelServerlessFunctionConfig } from "./types.ts";
 
@@ -44,7 +45,7 @@ export interface VercelTaskSchedule {
  */
 export function getVercelSchedulesMode(
   options: NitroOptions,
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = getEngineEnv()
 ): VercelSchedulesMode | false {
   if (!options.experimental.tasks) {
     return false;

@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
+import { getEngineEnv } from "./src/config/env.ts";
 
-process.env.NODE_ENV = "production";
+getEngineEnv().NODE_ENV = "production";
 
 export default defineConfig({
   // Vite does not set the `bun` export condition on Bun (e.g. for `srvx` and `crossws/server`)

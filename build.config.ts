@@ -80,6 +80,14 @@ export default defineBuildConfig({
       },
     },
     {
+      // Public export stubs (`nitro/h3`, `nitro/vite/types`, ...)
+      type: "transform",
+      input: "src/exports/",
+      outDir: "dist/exports",
+      filter: (id) => id.endsWith(".mjs") || id.endsWith(".d.mts"),
+      dts: false,
+    },
+    {
       // Plain JS runtime files loaded as-is (dev worker and entries)
       type: "transform",
       input: "src/runtime/",

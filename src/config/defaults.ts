@@ -1,6 +1,7 @@
 import type { NitroConfig } from "nitro/types";
 import { isDebug, isTest } from "std-env";
 import { version as nitroVersion } from "#nitro/meta";
+import { getEngineEnv } from "./env.ts";
 
 export const NitroDefaults: NitroConfig = {
   // General
@@ -52,7 +53,7 @@ export const NitroDefaults: NitroConfig = {
   },
 
   // Routing
-  baseURL: process.env.NITRO_APP_BASE_URL || "/",
+  baseURL: getEngineEnv().NITRO_APP_BASE_URL || "/",
   handlers: [],
   devHandlers: [],
   errorHandler: undefined,

@@ -1,6 +1,6 @@
 import type { DateString } from "compatx";
 import type { ProviderName } from "std-env";
-import type { NitroConfig } from "./config.ts";
+import type { NitroConfig } from "./config/index.ts";
 
 export type { PresetName, PresetNameInput, PresetOptions } from "../presets/index.ts";
 

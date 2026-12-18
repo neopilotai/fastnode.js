@@ -7,6 +7,7 @@ import { runtimeDir } from "#nitro/meta";
 import { resolve } from "pathe";
 import { writeFile } from "../../utils/fs.ts";
 import { resolveViteModuleRunner, viteImportOptions } from "./_import.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 /**
  * Generate the entry the dev runner loads.
@@ -57,7 +58,7 @@ export async function writeDevWorkerEntry(nitro: Nitro): Promise<string> {
 const MAX_TIMEOUT = 2 ** 31 - 1;
 
 function _resolveReloadTimeout(nitro: Nitro): number | undefined {
-  const value = process.env.NITRO_DEV_RELOAD_TIMEOUT;
+  const value = getEngineEnv().NITRO_DEV_RELOAD_TIMEOUT;
   if (!value) {
     return;
   }

@@ -24,6 +24,7 @@ import {
   missingRuntimeDepError,
   OPTIONAL_RUNTIME_DEPS_RE,
 } from "../plugins/runtime-deps.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 const SCRIPT_TYPES = ["js", "jsx", "ts", "tsx"] as const;
 
@@ -312,7 +313,7 @@ async function aliasPlugin(
       },
     },
   };
-  const runner = nitro.options.devServer?.runner || process.env.NITRO_DEV_RUNNER;
+  const runner = nitro.options.devServer?.runner || getEngineEnv().NITRO_DEV_RUNNER;
   if (!process.versions.bun && runner !== "bun-process") {
     return plugin;
   }

@@ -9,6 +9,7 @@ import { globPublicAssets } from "../assets.ts";
 import { resolveBuildPlugins } from "../plugins.ts";
 import { prepareUnbundledApp } from "./entry.ts";
 import { unbundledPlugins } from "./plugins.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 const serveDotenv = { fileName: [".env.production", ".env"] };
 
@@ -68,8 +69,8 @@ export async function startUnbundledServer(opts: UnbundledServerOptions): Promis
       // After `createNitro`, so `.env` files can set them
       listen: opts.listen && {
         ...opts.listen,
-        port: opts.listen.port ?? process.env.NITRO_PORT,
-        hostname: opts.listen.hostname || process.env.NITRO_HOST,
+        port: opts.listen.port ?? getEngineEnv().NITRO_PORT,
+        hostname: opts.listen.hostname || getEngineEnv().NITRO_HOST,
       },
       hooks: {
         onClose: (_runner, cause) => {

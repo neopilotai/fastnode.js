@@ -11,6 +11,7 @@ import { getVercelSchedulesMode, setupVercelSchedules } from "./schedules.ts";
 import type { VercelFunctionTrigger } from "./types.ts";
 
 export type { VercelOptions as PresetOptions } from "./types.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 // https://vercel.com/docs/build-output-api/v3
 
@@ -18,11 +19,11 @@ const vercel = defineNitroPreset(
   {
     entry: "./vercel/runtime/vercel.{format}",
     manifest: {
-      deploymentId: process.env.VERCEL_DEPLOYMENT_ID,
+      deploymentId: getEngineEnv().VERCEL_DEPLOYMENT_ID,
     },
     vercel: {
-      skewProtection: !!process.env.VERCEL_SKEW_PROTECTION_ENABLED,
-      immutableStaticFiles: !!process.env.NITRO_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
+      skewProtection: !!getEngineEnv().VERCEL_SKEW_PROTECTION_ENABLED,
+      immutableStaticFiles: !!getEngineEnv().NITRO_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
       cronHandlerRoute: "/_vercel/cron",
     },
     output: {
@@ -126,11 +127,11 @@ const vercelStatic = defineNitroPreset(
   {
     extends: "static",
     manifest: {
-      deploymentId: process.env.VERCEL_DEPLOYMENT_ID,
+      deploymentId: getEngineEnv().VERCEL_DEPLOYMENT_ID,
     },
     vercel: {
-      skewProtection: !!process.env.VERCEL_SKEW_PROTECTION_ENABLED,
-      immutableStaticFiles: !!process.env.NITRO_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
+      skewProtection: !!getEngineEnv().VERCEL_SKEW_PROTECTION_ENABLED,
+      immutableStaticFiles: !!getEngineEnv().NITRO_VERCEL_IMMUTABLE_STATIC_FILES_ENABLED,
     },
     output: {
       dir: "{{ rootDir }}/.vercel/output",

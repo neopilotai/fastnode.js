@@ -15,6 +15,7 @@ import { tsconfigPathsNoExternal } from "../plugins/tsconfig-paths.ts";
 import { shutdownRunner } from "../../dev/shutdown.ts";
 import { writeDevWorkerEntry } from "./_dev-worker.ts";
 import { viteImportOptions } from "./_import.ts";
+import { getEngineEnv } from "../../config/env.ts";
 
 export function createNitroEnvironment(ctx: NitroPluginContext): EnvironmentOptions {
   const isWorkerdRunner = _isWorkerdRunner(ctx);
@@ -272,7 +273,7 @@ function _workerdConditions(ctx: NitroPluginContext): string[] {
 
 function _devRunner(ctx: NitroPluginContext): RunnerName {
   return (ctx.nitro!.options.devServer.runner ||
-    process.env.NITRO_DEV_RUNNER ||
+    getEngineEnv().NITRO_DEV_RUNNER ||
     "node-worker") as RunnerName;
 }
 

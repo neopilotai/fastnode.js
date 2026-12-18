@@ -1,4 +1,4 @@
-import type { NitroOptions } from "./config.ts";
+import type { NitroOptions } from "./config/index.ts";
 
 export interface NitroImportMeta {
   dev?: boolean;

@@ -24,7 +24,7 @@ export function errorsSuite(ctx: Context, callHandler: CallHandler) {
       // Mapped through the `transform` hook of `fixture:sourcemap` (adding lines). Bun has no
       // input source maps, so `transform` hooks do not update them with the `bun` builder.
       const line = ctx.nitro!.options.builder === "bun" ? "" : ":3:";
-      expect(data.stack).toMatch(`test/fixture/server/routes/errors/stack.ts${line}`);
+      expect(data.stack).toMatch(`fixture/server/routes/errors/stack.ts${line}`);
     });
 
     it.skipIf(

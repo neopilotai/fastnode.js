@@ -11,7 +11,7 @@ import "nitro/storage";
 import "nitro/task";
 
 export * from "./runtime/index.ts";
-export * from "./config.ts";
+export * from "./config/index.ts";
 export * from "./runner.ts";
 export * from "./global.ts";
 export * from "./h3.ts";
