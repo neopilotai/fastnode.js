@@ -129,6 +129,6 @@ fastnode.js/
 - [x] Validate full matrix build: `pnpm build` across all builder targets (`rollup`, `rolldown`, `rspack`). (`pnpm build` clean — 3.67 MB; `test/presets/node.test.ts` 100 tests pass under `NITRO_BUILDER=rolldown|rollup|rspack`)
 
 ### Phase 5: CI/CD Pipeline Modernization (High DX Impact)
-- [ ] Update `.github/workflows/ci.yml` to run `tests-rollup`, `tests-rolldown`, and `tests-rspack` in parallel matrix jobs leveraging Phase 1 sandboxed fixtures.
-- [ ] Re-enable `windows-latest` CI runners with isolated temp directories.
-- [ ] Add dedicated `typecheck:runtime` step to CI verifying runtime isolate boundaries on every pull request.
+- [x] Update `.github/workflows/ci.yml` to run `tests-rollup`, `tests-rolldown`, and `tests-rspack` in parallel matrix jobs leveraging Phase 1 sandboxed fixtures. (rspack split out of `tests-rolldown` into its own `tests-rspack` job; fixture worker dirs now include `process.pid` so concurrent vitest processes cannot share clones)
+- [x] Re-enable `windows-latest` CI runners with isolated temp directories. (`tests-rollup` re-enabled on windows; `tests-rspack` added on ubuntu+windows; bun/deno setup stays non-windows)
+- [x] Add dedicated `typecheck:runtime` step to CI verifying runtime isolate boundaries on every pull request. (added to `tests-checks` parallel steps; also added `tests-rspack` to `publish-nitro-nightly` needs)

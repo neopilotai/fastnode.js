@@ -166,14 +166,16 @@ export default defineBuildConfig({
     rolldownOutput(config) {
       (config.codeSplitting as CodeSplittingOptions).groups?.unshift(
         {
-          // Build plugins, virtual templates and top-level `src/build/*.ts` files
+          // Build plugins, virtual templates and top-level `src/build/*.ts` files.
+          // `_*` helper files (e.g. `_assets-import.ts`) are excluded on purpose: keeping
+          // type-bearing modules out of this chunk preserves self-contained `.d.mts` output.
           test: (id) => {
             const path = modulePath(id);
             const buildFile = path.startsWith("src/build/") ? path.slice("src/build/".length) : "";
             return (
               path.startsWith("src/build/plugins/") ||
               path.startsWith("src/build/virtual/") ||
-              (buildFile !== "" && !buildFile.includes("/") && buildFile.endsWith(".ts"))
+              (buildFile !== "" && /^\w+\.ts$/.test(buildFile))
             );
           },
           name: "_build/common",

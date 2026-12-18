@@ -35,6 +35,7 @@ jobs:
       - run: pnpm build
       - parallel:
           - run: pnpm typecheck
+          - run: pnpm typecheck:runtime
           - run: pnpm vitest run test/unit
           - run: pnpm vitest run test/minimal
           - run: pnpm vitest run test/vite
@@ -43,7 +44,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        os: [ubuntu-latest] # windows-latest disabled (flaky)
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,9 +94,31 @@ jobs:
           - run: pnpm vitest run test/presets
             env: { NITRO_BUILDER: rolldown, NITRO_VITE_PKG: vite }
           - run: pnpm vitest run test/unbundled
-      # Not in parallel with the rolldown presets (tests share the fixture and its output dirs)
-      - run: pnpm vitest run test/presets test/unit/dev-scan-reload
-        env: { NITRO_BUILDER: rspack, NITRO_VITE_PKG: vite }
+
+  tests-rspack:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: npm i -g --force corepack && corepack enable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: lts/*, cache: pnpm }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: ${{ matrix.os != 'windows-latest' }}
+        with: { bun-version: latest }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        if: ${{ matrix.os != 'windows-latest' }}
+        with: { deno-version: v2.9.8 }
+      - run: pnpm install
+      - run: pnpm build
+      - parallel:
+          - run: pnpm vitest run test/presets test/unit/dev-scan-reload
+            env: { NITRO_BUILDER: rspack, NITRO_VITE_PKG: vite }
 
   tests-vite:
     runs-on: ubuntu-latest
@@ -154,7 +177,7 @@ jobs:
     timeout-minutes: 10
     environment: npm-publish-nightly
     permissions: { id-token: write, contents: read }
-    needs: [tests-checks, tests-rollup, tests-rolldown]
+    needs: [tests-checks, tests-rollup, tests-rolldown, tests-rspack]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'nitrojs/nitro'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

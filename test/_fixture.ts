@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from "pathe";
 import { fileURLToPath } from "node:url";
 import { getEngineEnv } from "../src/config/env.ts";
 
-const workerId = getEngineEnv().VITEST_POOL_ID || getEngineEnv().VITEST_WORKER_ID || "0";
+const workerId = `${getEngineEnv().VITEST_POOL_ID || getEngineEnv().VITEST_WORKER_ID || "0"}-${process.pid}`;
 
 // Generated artifacts that are never worth cloning
 const EXCLUDED_DIRS = new Set([
@@ -20,7 +20,9 @@ const testTmpDir = fileURLToPath(new URL(".tmp", import.meta.url));
 
 const clones = new Map<string, Promise<string>>();
 
-// Per-worker temporary directory for shared test fixtures (`test/.tmp/worker-<id>/`)
+// Per-worker-process temporary directory for shared test fixtures
+// (`test/.tmp/worker-<poolId>-<pid>/`). The pid keeps concurrent `vitest` processes
+// (e.g. parallel CI steps or builder runs) from sharing clone directories.
 export function workerTmpDir(...segments: string[]) {
   return join(testTmpDir, `worker-${workerId}`, ...segments);
 }
